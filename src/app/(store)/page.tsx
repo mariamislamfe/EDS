@@ -67,24 +67,23 @@ export default async function HomePage() {
       />
 
       {on("categories") && carousel.length > 0 && (
-        <section className="px-2 py-8 sm:px-3 sm:py-12" aria-labelledby="cat-title">
-          <div className="on-dark relative isolate overflow-hidden rounded-[1.75rem] bg-abyss py-8 text-white sm:rounded-[2.25rem] sm:py-10">
-            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-              <div className="mm-grid-dark absolute inset-0 [mask-image:radial-gradient(70%_60%_at_50%_55%,#000,transparent)]" />
-              <div className="absolute left-1/2 top-[58%] size-[56rem] max-w-[160vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgb(101_194_199/0.28),transparent_60%)]" />
-              <div className="absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(0deg,rgb(4_61_116/0.55),transparent)]" />
-            </div>
-            <div className="container-x mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
-              <div>
-                <p className="eyebrow mb-2">Shop by category</p>
-                <h2 id="cat-title" className="display text-[clamp(1.9rem,3.6vw,3rem)] leading-[0.95]">
-                  Browse by <span className="font-serif font-normal italic text-teal">category.</span>
-                </h2>
-              </div>
-              <Link href="/shop" className="btn btn-outline-light max-sm:hidden">Shop all products <ArrowUpRight className="size-4" /></Link>
-            </div>
-            <CategoryCarousel items={carousel} />
+        <section className="on-dark relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-abyss text-white" aria-labelledby="cat-title">
+          {/* cinematic backdrop: a soft spotlight behind the centre card, vignette at the edges */}
+          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+            <div className="mm-grid-dark absolute inset-0 opacity-60 [mask-image:radial-gradient(60%_55%_at_50%_50%,#000,transparent)]" />
+            <div className="absolute left-1/2 top-[52%] size-[60rem] max-w-[180vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgb(101_194_199/0.22),transparent_60%)]" />
+            <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,transparent_55%,rgb(1_14_30/0.85))]" />
           </div>
+          <div className="container-x flex flex-wrap items-end justify-between gap-3 pt-14 sm:pt-20">
+            <div>
+              <p className="eyebrow mb-2">Shop by category</p>
+              <h2 id="cat-title" className="display text-[clamp(2.1rem,4.4vw,3.6rem)] leading-[0.95]">
+                Browse by <span className="font-serif font-normal italic text-teal">category.</span>
+              </h2>
+            </div>
+            <Link href="/shop" className="btn btn-outline-light max-sm:hidden">Shop all products <ArrowUpRight className="size-4" /></Link>
+          </div>
+          <CategoryCarousel items={carousel} />
         </section>
       )}
 
