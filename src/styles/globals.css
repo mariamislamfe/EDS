@@ -343,6 +343,9 @@
 
 /* ---------- map pins ---------- */
 .pin-pulse { animation: pin-pulse 2.4s ease-out infinite; }
+.map-route { animation: map-route 1.6s linear infinite; }
+@keyframes map-route { to { stroke-dashoffset: -44; } }
+.map-tile { animation: fade .8s ease both; }
 @keyframes pin-pulse { from { transform: scale(.6); opacity: .7; } to { transform: scale(2.6); opacity: 0; } }
 
 /* ---------- chat assistant ---------- */
@@ -363,6 +366,25 @@
 .js [data-reveal] { opacity: 0; transform: translateY(16px); }
 .js [data-reveal].is-in { opacity: 1; transform: none; }
 
+
+/* ---------- category stage ---------- */
+.cat-ghost { animation: cat-ghost 1.2s cubic-bezier(.16,1,.3,1) both; }
+@keyframes cat-ghost { from { opacity: 0; letter-spacing: .02em; } to { opacity: 1; } }
+.cat-title-in > span { animation: cat-title-in .9s cubic-bezier(.16,1,.3,1) both; }
+.cat-title-in > span:nth-child(2) { animation-delay: 70ms; } .cat-title-in > span:nth-child(3) { animation-delay: 140ms; }
+@keyframes cat-title-in { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+/* the product pops out of the card, then floats */
+.cat-pop { animation: cat-pop 1s cubic-bezier(.2,1.2,.3,1) .15s both; }
+@keyframes cat-pop { from { opacity: 0; transform: translateY(36px) scale(.82) rotate(-7deg); } to { opacity: 1; transform: none; } }
+.cat-float { animation: cat-float 6s ease-in-out 1.2s infinite; }
+@keyframes cat-float { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-10px) rotate(1.2deg); } }
+
+
+/* ---------- brand fan ---------- */
+.fan-card { --spread: 96%; --tilt: 4deg; transform: translateX(calc(var(--o) * var(--spread))) translateY(calc(var(--a) * 7%)) rotate(calc(var(--o) * var(--tilt))); }
+@media (min-width: 640px) { .fan-card { --spread: 100%; --tilt: 6deg; } }
+.fan-card:hover, .fan-card:focus-visible { transform: translateX(calc(var(--o) * var(--spread))) translateY(calc(var(--a) * 7% - 7%)) rotate(0deg) scale(1.05); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .001ms !important;
@@ -374,5 +396,5 @@
   .js [data-split] .w > span { transform: none; }
   .js [data-rise], .js [data-stagger] > * { opacity: 1; }
   .marquee { animation: none; }
-  .cine-curtain, .cine-title, .menu-panel, .drawer-end, .sheet-up, .hero-word, .hero-bg, .hero-copy, .hero-caret { animation: none !important; }
+  .cine-curtain, .cine-title, .menu-panel, .drawer-end, .sheet-up, .hero-word, .hero-bg, .hero-copy, .hero-caret, .cat-float { animation: none !important; }
 }

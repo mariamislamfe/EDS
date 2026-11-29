@@ -83,13 +83,13 @@ export function AssistantLauncher() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label="Open the kit assistant"
-        className={cn("group fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 flex h-14 items-center gap-2 rounded-full bg-navy-deep pe-5 ps-4 text-white shadow-[0_20px_40px_-16px_rgb(2_42_82/0.7)] transition-[transform,opacity] duration-500 ease-[var(--ease-out-soft)] hover:-translate-y-0.5",
+        className={cn("group fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 flex size-14 items-center justify-center gap-2 rounded-full bg-navy-deep text-white sm:w-auto sm:justify-start sm:pe-5 sm:ps-4 shadow-[0_20px_40px_-16px_rgb(2_42_82/0.7)] transition-[transform,opacity] duration-500 ease-[var(--ease-out-soft)] hover:-translate-y-0.5",
           open && "pointer-events-none translate-y-4 opacity-0")}>
         <span className="relative grid size-8 place-items-center rounded-full bg-teal text-navy-deep">
           <Sparkles className="size-4" />
           <span className="pin-pulse absolute inset-0 rounded-full bg-teal/60" aria-hidden />
         </span>
-        <span className="text-sm font-medium">Check my list</span>
+        <span className="sr-only text-sm font-medium sm:not-sr-only">Check my list</span>
       </button>
 
       <>

@@ -176,7 +176,7 @@ export const getSettings = cached("settings", async () => {
     paymentMethods: ((map.payment_methods ?? []) as PaymentMethod[]),
     homeSections: (map.home_sections ?? {}) as Record<string, boolean>,
     metaPixel: (map.meta_pixel ?? { ids: [] }) as { ids: string[] },
-    homeHero: (map.home_hero ?? {}) as { title_en?: string; title_ar?: string; subtitle_en?: string; subtitle_ar?: string; student_image?: string | null; dentist_image?: string | null; happy_clients?: number | null; rating?: number | null },
+    homeHero: (map.home_hero ?? {}) as { title_en?: string; title_ar?: string; subtitle_en?: string; subtitle_ar?: string; student_image?: string | null; dentist_image?: string | null; clinic_image?: string | null; happy_clients?: number | null; rating?: number | null },
   };
 });
 

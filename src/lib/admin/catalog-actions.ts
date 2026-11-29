@@ -322,6 +322,7 @@ const settingSchemas = {
     title_en: z.string().max(160), title_ar: z.string().max(160), subtitle_en: z.string().max(400), subtitle_ar: z.string().max(400),
     student_image: z.string().url().nullish().or(z.literal("")).transform((v) => v || null),
     dentist_image: z.string().url().nullish().or(z.literal("")).transform((v) => v || null),
+    clinic_image: z.string().url().nullish().or(z.literal("")).transform((v) => v || null),
     // social proof under the hero; empty = hidden
     happy_clients: z.coerce.number().int().min(0).max(10_000_000).nullish().catch(null),
     rating: z.coerce.number().min(1).max(5).nullish().catch(null),

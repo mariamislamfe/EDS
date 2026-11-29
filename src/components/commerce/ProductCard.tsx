@@ -37,7 +37,7 @@ export function ProductCard({
       <Link href={href} prefetch={false} className="absolute inset-0 z-0" aria-label={name} tabIndex={-1} />
 
       {/* product shot */}
-      <div className="pointer-events-none absolute inset-0 p-[9%] pb-[30%] transition-[padding] duration-500 ease-[var(--ease-out-soft)] md:group-hover:pb-[52%]">
+      <div className="pointer-events-none absolute inset-0 p-[9%] pb-[44%] sm:pb-[30%] transition-[padding] duration-500 ease-[var(--ease-out-soft)] md:group-hover:pb-[52%]">
         <div className="relative size-full">
           {p.image_url ? (
             <>

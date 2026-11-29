@@ -17,7 +17,7 @@ export function Price({
       {fromLabel && <span className="text-xs text-muted">{fromLabel}</span>}
       <span
         className={cn(
-          "font-display font-semibold tabular-nums text-navy",
+          "whitespace-nowrap font-display font-semibold tabular-nums text-navy",
           size === "sm" && "text-[0.95rem]",
           size === "md" && "text-lg",
           size === "lg" && "text-2xl tracking-tight",
@@ -26,7 +26,7 @@ export function Price({
         {formatPrice(price, locale)}
       </span>
       {onSale && (
-        <s className={cn("tabular-nums text-muted decoration-1", size === "lg" ? "text-base" : "text-sm")}>
+        <s className={cn("whitespace-nowrap tabular-nums text-muted decoration-1", size === "lg" ? "text-base" : "text-sm")}>
           {formatPrice(compare!, locale)}
         </s>
       )}

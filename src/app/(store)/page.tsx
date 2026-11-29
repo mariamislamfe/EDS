@@ -2,13 +2,14 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { MotionReady } from "@/components/fx/MotionLayer";
 import {
-  browseProducts, getBanners, getBundles, getCategories, getSettings, getSpecialties, getStoreLocations, getTaxonomyCounts, getTestimonials, getYears,
+  browseProducts, getBanners, getBundles, getCategories, getGovernorates, getSettings, getSpecialties, getStoreLocations, getTaxonomyCounts, getTestimonials, getYears,
 } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import type { CatalogProduct } from "@/lib/types";
 import { HeroBanner } from "@/components/home/HeroBanner";
 import { Worlds } from "@/components/home/Worlds";
+import { BrandFan } from "@/components/home/Showpieces";
 import { CategoryCarousel } from "@/components/home/CategoryCarousel";
 import { Discovery } from "@/components/home/Discovery";
 import { StoreMap } from "@/components/home/StoreMap";
@@ -31,6 +32,7 @@ export default async function HomePage() {
     browseProducts({ per_page: 1 }),
     getStoreLocations(),
   ]);
+  const governorates = await getGovernorates().catch(() => []);
   const on = (k: string) => settings.homeSections[k] !== false;
 
   // hero copy (editable in Admin → Content); the last word becomes the serif accent
@@ -43,47 +45,64 @@ export default async function HomePage() {
   const heroSlides = slides.filter((b) => b.image_url).slice(0, 5)
     .map((b) => ({ src: b.image_url!, alt: pick("en", b.title_en, b.title_ar) || "EDS" }));
 
-  const carousel = categories
+  const carouselCats = categories
     .filter((c) => !c.parent_id && (stats.category[c.slug]?.count ?? 0) > 0)
     .sort((a, b) => (stats.category[b.slug]?.count ?? 0) - (stats.category[a.slug]?.count ?? 0))
-    .slice(0, 12)
-    .map((c) => ({ href: `/categories/${c.slug}`, title: pick("en", c.name_en, c.name_ar), count: stats.category[c.slug]?.count ?? 0, image: c.image_url ?? stats.category[c.slug]?.covers[0] ?? null }));
+    .slice(0, 12);
+  // each category card lists its own best sellers (photos first)
+  const catProducts = await Promise.all(carouselCats.map((c) => browseProducts({ category: c.slug, sort: "best", per_page: 8 })));
+  const carousel = carouselCats.map((c, i) => ({
+    href: `/categories/${c.slug}`, title: pick("en", c.name_en, c.name_ar), count: stats.category[c.slug]?.count ?? 0,
+    image: c.image_url ?? stats.category[c.slug]?.covers[0] ?? null,
+    products: photoFirst(catProducts[i].items).slice(0, 4).map((p) => ({
+      id: p.id, slug: p.slug, name: pick("en", p.name_en, p.name_ar), price: p.price, image: p.image_url, in_stock: p.in_stock, has_variants: p.has_variants,
+    })),
+  }));
 
   const brands = facets.facets.brands.sort((a, b) => b.count - a.count).slice(0, 18)
     .map((b) => ({ id: b.slug, slug: b.slug, name: b.name, logo_url: null, is_featured: false }));
+
+  const show = (p: CatalogProduct) => ({ slug: p.slug, name: pick("en", p.name_en, p.name_ar), price: p.price, image: p.image_url });
+
+  // photos for the Students / Dentists / Clinic setup cards: Admin → Content, built-in photos otherwise
+  const hh = settings.homeHero;
+
+  // brand fan: the five biggest brands, each with its best seller
+  const fanBrands = facets.facets.brands.filter((b) => b.count > 0).sort((a, b) => b.count - a.count).slice(0, 5);
+  const fanTops = await Promise.all(fanBrands.map((b) => browseProducts({ brand: b.slug, sort: "best", per_page: 4 })));
+  const fan = fanBrands.map((b, k) => {
+    const top = withImage(fanTops[k].items)[0];
+    return { slug: b.slug, name: b.name, count: b.count, product: top ? show(top) : null };
+  });
 
   return (
     <>
       <HeroBanner lead={heroLead} accent={heroAccent} subtitle={heroSub} slides={heroSlides}
         stats={{ products: facets.total, brands: facets.facets.brands.length, categories: categories.filter((c) => !c.parent_id).length }}
-        proof={{ clients: settings.homeHero.happy_clients ?? null, rating: settings.homeHero.rating ?? null, avatars: feedback.map((f) => f.image_url).filter((x): x is string => Boolean(x)) }} />
+        proof={{ clients: hh.happy_clients ?? null, rating: hh.rating ?? null, avatars: feedback.map((f) => f.image_url).filter((x): x is string => Boolean(x)) }} />
 
       <Worlds
-        studentImage={settings.homeHero.student_image ?? null}
-        dentistImage={settings.homeHero.dentist_image ?? null}
+        studentImage={hh.student_image || "/home/door-students.webp"}
+        dentistImage={hh.dentist_image || "/home/door-dentists.webp"}
+        clinicImage={hh.clinic_image || "/home/door-clinic.webp"}
         years={years.map((y) => ({ number: y.number, name: pick("en", y.name_en, y.name_ar) }))}
         specialties={specialties.map((s) => pick("en", s.name_en, s.name_ar))}
         clinicCount={clinicBundles.length}
       />
 
       {on("categories") && carousel.length > 0 && (
-        <section className="on-dark relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-abyss text-white" aria-labelledby="cat-title">
-          {/* cinematic backdrop: a soft spotlight behind the centre card, vignette at the edges */}
-          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-            <div className="mm-grid-dark absolute inset-0 opacity-60 [mask-image:radial-gradient(60%_55%_at_50%_50%,#000,transparent)]" />
-            <div className="absolute left-1/2 top-[52%] size-[60rem] max-w-[180vw] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgb(101_194_199/0.22),transparent_60%)]" />
-            <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,transparent_55%,rgb(1_14_30/0.85))]" />
-          </div>
-          <div className="container-x flex flex-wrap items-end justify-between gap-3 pt-14 sm:pt-20">
-            <div>
-              <p className="eyebrow mb-2">Shop by category</p>
-              <h2 id="cat-title" className="display text-[clamp(2.1rem,4.4vw,3.6rem)] leading-[0.95]">
-                Browse by <span className="font-serif font-normal italic text-teal">category.</span>
-              </h2>
+        <section className="on-dark relative isolate text-white" aria-labelledby="cat-title">
+          <CategoryCarousel items={carousel} heading={
+            <div className="container-x relative z-10 flex flex-wrap items-end justify-between gap-3 pt-8 sm:pt-12">
+              <div>
+                <p className="eyebrow mb-2">Shop by category</p>
+                <h2 id="cat-title" className="display text-[clamp(2rem,min(4vw,6.5svh),3.4rem)] leading-[0.95]">
+                  Browse by <span className="font-serif font-normal italic text-teal">category.</span>
+                </h2>
+              </div>
+              <Link href="/shop" className="btn btn-outline-light max-sm:hidden">Shop all products <ArrowUpRight className="size-4" /></Link>
             </div>
-            <Link href="/shop" className="btn btn-outline-light max-sm:hidden">Shop all products <ArrowUpRight className="size-4" /></Link>
-          </div>
-          <CategoryCarousel items={carousel} />
+          } />
         </section>
       )}
 
@@ -97,13 +116,18 @@ export default async function HomePage() {
         ]}
       />
 
-      {on("brands") && <BrandStrip brands={brands} title={t.home.brandsTitle} />}
+      {on("brands") && <BrandStrip brands={brands} title={t.home.brandsTitle} fan={<BrandFan brands={fan} />} />}
       {on("testimonials") && <FeedbackWall items={feedback} />}
 
       {on("why") && <WhyEds t={t} />}
       {on("promo") && promos[0] && <PromoBanner banner={promos[0]} locale="en" />}
       {on("contact") && <ContactBlock store={settings.store} t={t} locale="en" />}
-      {on("map") && <StoreMap locations={locations} />}
+      {on("map") && <StoreMap locations={locations} stats={[
+        { value: `${facets.total}+`, label: "products in the catalogue" },
+        { value: String(facets.facets.brands.length), label: "brands across the catalogue" },
+        { value: String(categories.filter((c) => !c.parent_id).length), label: "product categories" },
+        ...(governorates.length ? [{ value: String(governorates.length), label: "governorates we deliver to" }] : []),
+      ]} />}
       <MotionReady />
     </>
   );

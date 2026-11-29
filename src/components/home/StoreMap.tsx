@@ -1,10 +1,12 @@
-import { ArrowUpRight, Clock, MapPin, Phone } from "lucide-react";
+import { Clock, MapPin, Navigation, Phone } from "lucide-react";
 import type { StoreLocation } from "@/lib/catalog";
+import { LazyTiles } from "./LazyTiles";
 
 /**
- * A themed street map (OpenStreetMap data, CARTO tiles) drawn as one responsive
- * SVG: tiles are laid out around the branches, tinted to the site palette, and
- * every pin opens that branch in Google Maps.
+ * A cinematic night map (OpenStreetMap tiles, recoloured to the site's navy)
+ * drawn as one responsive SVG: a glowing route joins the branches, each pin is
+ * the EDS mark, and glass store cards float over the map. Every pin and card
+ * opens that branch in Google Maps.
  */
 const TILE = 256;
 const VIEW_W = 1200;
@@ -19,7 +21,7 @@ const lat2y = (lat: number, z: number) => {
 export const mapsHref = (l: Pick<StoreLocation, "maps_url" | "lat" | "lng">) =>
   l.maps_url || `https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}`;
 
-export function StoreMap({ locations }: { locations: StoreLocation[] }) {
+export function StoreMap({ locations, stats = [] }: { locations: StoreLocation[]; stats?: { value: string; label: string }[] }) {
   if (!locations.length) return null;
   const pts = locations.map((l) => ({ ...l, lat: Number(l.lat), lng: Number(l.lng) }));
 
@@ -38,70 +40,95 @@ export function StoreMap({ locations }: { locations: StoreLocation[] }) {
       tiles.push({ x: tx, y: ty, px: tx * TILE - left, py: ty * TILE - top });
 
   return (
-    <section className="container-x pb-6 pt-10 lg:pt-14" aria-labelledby="visit-title">
+    <section className="container-x pb-10 pt-12 lg:pt-16" aria-labelledby="visit-title">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
         <div>
           <p className="eyebrow mb-3">Visit us</p>
           <h2 id="visit-title" className="display text-[clamp(1.9rem,3.6vw,3rem)] leading-[0.95]">
-            {pts.length} stores, <span className="font-serif font-normal italic text-teal-strong">one standard.</span>
+            Find us <span className="font-serif font-normal italic text-teal-strong">in person.</span>
           </h2>
         </div>
-        <p className="max-w-sm text-muted">Tap a pin to open directions in Google Maps.</p>
+        <p className="max-w-sm text-muted">{pts.length} branches. Tap a pin or a card to open directions in Google Maps.</p>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.7fr_1fr]">
-        <div className="relative overflow-hidden rounded-[2rem] border border-line bg-aqua" data-rise>
-          <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="xMidYMid slice" className="block aspect-[4/3] w-full sm:aspect-[16/9]" role="img" aria-label="Map of EDS branches">
-            <g style={{ filter: "grayscale(1) contrast(0.92) brightness(1.04)" }}>
-              {tiles.map((t) => (
-                <image key={`${t.x}-${t.y}`} href={`https://basemaps.cartocdn.com/light_all/${z}/${t.x}/${t.y}@2x.png`} x={t.px} y={t.py} width={TILE + 0.5} height={TILE + 0.5} />
-              ))}
-            </g>
-            <rect width={VIEW_W} height={VIEW_H} fill="#65c2c7" opacity="0.14" style={{ mixBlendMode: "multiply" }} />
-            {pts.length > 1 && (
-              <polyline
-                points={pts.map((p) => `${lon2x(p.lng, z) - left},${lat2y(p.lat, z) - top}`).join(" ")}
-                fill="none" stroke="#043d74" strokeWidth="2" strokeDasharray="2 10" strokeLinecap="round" opacity="0.5"
-              />
-            )}
-            {pts.map((p) => {
-              const x = lon2x(p.lng, z) - left, y = lat2y(p.lat, z) - top;
-              return (
-                <a key={p.id} href={mapsHref(p)} target="_blank" rel="noopener noreferrer" aria-label={`${p.name_en} — open in Google Maps`} className="group/pin">
-                  <circle cx={x} cy={y} r="16" fill="#65c2c7" className="pin-pulse" style={{ transformBox: "fill-box", transformOrigin: "center" }} />
-                  <circle cx={x} cy={y} r="11" fill="#022a52" stroke="#fff" strokeWidth="4" className="transition-[r] duration-300 group-hover/pin:[r:14]" />
-                  <g transform={`translate(${x + 22}, ${y - 22})`}>
-                    <rect width={p.name_en.length * 12 + 34} height="44" rx="22" fill="#fff" stroke="#dde5eb" />
-                    <text x="18" y="28" fontSize="19" fontWeight="600" fill="#022a52" fontFamily="var(--font-instrument), system-ui, sans-serif">{p.name_en}</text>
-                  </g>
-                </a>
-              );
-            })}
-          </svg>
-          <p className="absolute bottom-2 right-3 rounded bg-white/80 px-1.5 text-[0.62rem] text-muted">© OpenStreetMap contributors © CARTO</p>
-        </div>
+      <div className="on-dark relative isolate overflow-hidden rounded-xl bg-[#04182f] shadow-[0_50px_100px_-50px_rgb(2_28_56/0.8)]" data-rise>
+        <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="xMidYMid slice" className="block aspect-[60/31] w-full lg:aspect-[21/9]" role="img" aria-label="Map of EDS branches">
+          <defs>
+            <radialGradient id="map-vignette" cx="50%" cy="50%" r="70%">
+              <stop offset="55%" stopColor="#021c38" stopOpacity="0" />
+              <stop offset="100%" stopColor="#021c38" stopOpacity="0.75" />
+            </radialGradient>
+            <filter id="map-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" /></filter>
+            <clipPath id="pin-clip"><circle r="17" /></clipPath>
+          </defs>
+          <LazyTiles tiles={tiles} z={z} size={TILE} />
+          <rect width={VIEW_W} height={VIEW_H} fill="#1d5fa3" opacity="0.35" style={{ mixBlendMode: "color" }} />
+          <rect width={VIEW_W} height={VIEW_H} fill="url(#map-vignette)" />
+          {pts.length > 1 && (() => {
+            const pp = pts.map((p) => `${lon2x(p.lng, z) - left},${lat2y(p.lat, z) - top}`).join(" ");
+            return (
+              <g>
+                <polyline points={pp} fill="none" stroke="#65c2c7" strokeWidth="6" opacity="0.35" filter="url(#map-glow)" />
+                <polyline points={pp} fill="none" stroke="#65c2c7" strokeWidth="2.5" strokeDasharray="10 12" strokeLinecap="round" className="map-route" />
+              </g>
+            );
+          })()}
+          {pts.map((p) => {
+            const x = lon2x(p.lng, z) - left, y = lat2y(p.lat, z) - top;
+            const label = p.name_en.replace(/^EDS\s+/, "");
+            return (
+              <a key={p.id} href={mapsHref(p)} target="_blank" rel="noopener noreferrer" aria-label={`${p.name_en} — open in Google Maps`} className="group/pin">
+                <circle cx={x} cy={y} r="22" fill="#65c2c7" className="pin-pulse" style={{ transformBox: "fill-box", transformOrigin: "center" }} />
+                <circle cx={x} cy={y} r="34" fill="#65c2c7" opacity="0.12" />
+                <g transform={`translate(${x}, ${y})`}>
+                  <circle r="22" fill="#fff" stroke="#65c2c7" strokeWidth="3" />
+                  <image href="/brand/eds-mark.png" x="-17" y="-17" width="34" height="34" clipPath="url(#pin-clip)" />
+                </g>
+                <g transform={`translate(${x + 32}, ${y - 24})`}>
+                  <rect width={label.length * 11.5 + 40} height="48" rx="10" fill="#021c38" fillOpacity="0.85" stroke="#65c2c7" strokeOpacity="0.45" />
+                  <text x="18" y="21" fontSize="11" letterSpacing="2" fill="#65c2c7" fontFamily="var(--font-jetbrains), monospace">EDS</text>
+                  <text x="18" y="38" fontSize="17" fontWeight="600" fill="#fff" fontFamily="var(--font-instrument), system-ui, sans-serif">{label}</text>
+                </g>
+              </a>
+            );
+          })}
+        </svg>
 
-        <ul className="grid content-start gap-3" data-stagger>
+        {/* glass store cards over the map */}
+        <ul className="grid gap-3 p-3 sm:absolute sm:start-4 sm:top-4 sm:w-[min(24rem,42%)] sm:p-0 lg:start-6 lg:top-6" data-stagger>
           {pts.map((p, i) => (
-            <li key={p.id}>
+            <li key={p.id} className="min-w-0">
               <a href={mapsHref(p)} target="_blank" rel="noopener noreferrer"
-                className="group flex flex-col gap-3 rounded-[1.5rem] border border-line bg-white p-6 transition-colors duration-300 hover:border-navy hover:bg-navy-deep">
-                <span className="flex items-center justify-between">
-                  <span className="font-mono text-xs text-teal-strong group-hover:text-teal">0{i + 1}</span>
-                  <ArrowUpRight className="size-5 text-muted transition-transform duration-300 group-hover:rotate-45 group-hover:text-teal" />
+                className="group flex min-w-0 items-center gap-3 sm:gap-4 rounded-xl border border-white/15 bg-[#021c38]/75 p-4 text-white backdrop-blur-md transition-colors duration-300 hover:border-teal/60 hover:bg-[#021c38]/90">
+                <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-teal/15 font-mono text-xs text-teal sm:size-11">0{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-display text-lg font-semibold leading-tight">{p.name_en}</span>
+                  <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-white/60">
+                    {p.address_en && <span className="flex items-center gap-1"><MapPin className="size-3.5" />{p.address_en}</span>}
+                    {p.phone && <span className="flex items-center gap-1" dir="ltr"><Phone className="size-3.5" />{p.phone}</span>}
+                    {p.hours_en && <span className="flex items-center gap-1"><Clock className="size-3.5" />{p.hours_en}</span>}
+                  </span>
                 </span>
-                <span className="display text-2xl leading-tight group-hover:text-white">{p.name_en}</span>
-                <span className="flex flex-col gap-1.5 text-sm text-muted group-hover:text-white/70">
-                  {p.address_en && <span className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0" />{p.address_en}</span>}
-                  {p.phone && <span className="flex items-center gap-2" dir="ltr"><Phone className="size-4 shrink-0" />{p.phone}</span>}
-                  {p.hours_en && <span className="flex items-center gap-2"><Clock className="size-4 shrink-0" />{p.hours_en}</span>}
+                <span className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-teal px-3 text-xs font-semibold text-navy-deep transition-transform duration-300 group-hover:-translate-y-0.5">
+                  <Navigation className="size-3.5" /><span className="max-[400px]:sr-only">Directions</span>
                 </span>
-                <span className="text-sm font-medium text-navy underline-offset-4 group-hover:text-teal group-hover:underline">Get directions</span>
               </a>
             </li>
           ))}
         </ul>
+        <p className="absolute bottom-2 end-3 rounded bg-black/40 px-1.5 text-[0.62rem] text-white/60">© OpenStreetMap contributors</p>
       </div>
+
+      {stats.length > 0 && (
+        <dl className="mt-6 grid grid-cols-2 gap-y-6 sm:grid-cols-4" data-stagger>
+          {stats.map((s) => (
+            <div key={s.label} className="flex flex-col items-center gap-1 text-center sm:flex-row sm:justify-center sm:gap-3 sm:text-start">
+              <dd className="display text-[clamp(2rem,3.6vw,2.8rem)] leading-none" dir="ltr">{s.value}</dd>
+              <dt className="max-w-[8rem] text-xs leading-snug text-muted">{s.label}</dt>
+            </div>
+          ))}
+        </dl>
+      )}
     </section>
   );
 }

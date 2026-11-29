@@ -1,43 +1,61 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { formatPrice } from "@/lib/i18n";
+import { cart } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-export type CarouselCategory = { href: string; title: string; count: number; image: string | null };
+export type CarouselProduct = { id: string; slug: string; name: string; price: number; image: string | null; in_stock: boolean; has_variants: boolean };
+export type CarouselCategory = { href: string; title: string; count: number; image: string | null; products: CarouselProduct[] };
 
-const AUTO_MS = 4500;
+const AUTO_MS = 6000;
+/** each category gets its own colour (index-based, so it never changes between visits) */
+// brand colours only (logo navy #043D74 and teal #65C2C7), alternating
+const TINTS = [
+  { a: "#65c2c7", b: "#2f9ea6" },
+  { a: "#0b5596", b: "#043d74" },
+  { a: "#3fb0b7", b: "#1f7f88" },
+  { a: "#1d6aa6", b: "#06325f" },
+]
 
 /**
- * Cinematic category wheel. Cards sit on a gentle arc: the centre card faces
- * the viewer, its neighbours step down along the curve, tilt with it and dim.
- * Loops; drag, swipe, arrows or keys. Each card moves with one transform
- * (compositor only); only cards near the centre load images.
+ * Full-screen cinematic category stage — exactly one screen tall.
+ *  - backdrop: the site's navy with soft brand light and the category's name
+ *    as a giant ghost title
+ *  - cards on a 3D arc: the centre card faces the viewer; neighbours turn
+ *    toward it, step back and down, and dim
+ *  - each card: a colour blob with the category name, its best seller popping
+ *    out of the card (white background removed in the browser), and the
+ *    category's products listed with prices and quick add
  */
-export function CategoryCarousel({ items }: { items: CarouselCategory[] }) {
+export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]; heading?: React.ReactNode }) {
   const n = items.length;
   const [active, setActive] = useState(0);
   const [drag, setDrag] = useState(0);
   const [hover, setHover] = useState(false);
   const [visible, setVisible] = useState(false);
-  const [box, setBox] = useState({ w: 280, narrow: false, top: 0 });
+  const [box, setBox] = useState({ w: 680, h: 410, narrow: false });
   const stage = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; moved: boolean } | null>(null);
 
-  // card size follows the stage (width and height), so the arc always fits the screen
   useEffect(() => {
     const el = stage.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const cw = el.clientWidth, ch = el.clientHeight;
-      const narrow = cw < 640;
-      const byHeight = (ch * 0.68) / 1.32;
-      const w = Math.max(170, Math.min(narrow ? cw * 0.74 : cw * 0.21, narrow ? 310 : 340, byHeight));
-      setBox({ w, narrow, top: Math.max(0, (ch - w * 1.32) * (narrow ? 0.45 : 0.36)) });
+      const narrow = cw < 760;
+      if (narrow) {
+        const w = Math.min(cw * 0.8, 340, (ch * 0.86) / 1.62);
+        setBox({ w, h: w * 1.62, narrow });
+      } else {
+        const w = Math.min(cw * 0.46, 700, (ch * 0.78) / 0.6);
+        setBox({ w, h: w * 0.6, narrow });
+      }
     });
     ro.observe(el);
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.3 });
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.35 });
     io.observe(el);
     return () => { ro.disconnect(); io.disconnect(); };
   }, []);
@@ -52,11 +70,8 @@ export function CategoryCarousel({ items }: { items: CarouselCategory[] }) {
   }, [active, visible, hover, go, n]);
 
   if (!n) return null;
-
-  const { w, narrow, top } = box;
-  const h = w * 1.32;
-  const gap = w * (narrow ? 0.9 : 0.98);   // distance between card centres along the arc
-  const R = w * (narrow ? 4.6 : 5.6);      // arc radius: large = gentle curve
+  const { w, h, narrow } = box;
+  const gap = w * (narrow ? 0.86 : 0.94);
   const rel = (i: number) => {
     let d = i - active;
     if (d > n / 2) d -= n;
@@ -64,18 +79,31 @@ export function CategoryCarousel({ items }: { items: CarouselCategory[] }) {
     return d;
   };
   const cur = items[active];
+  const tint = TINTS[active % TINTS.length];
 
   return (
-    <div
-      className="relative flex min-h-0 flex-1 flex-col"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      onKeyDown={(e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); }}
-    >
+    <div className="relative flex h-[100svh] min-h-[38rem] flex-col overflow-hidden sm:min-h-[36rem]"
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      onKeyDown={(e) => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); }}>
+
+      {/* ---------- backdrop: the site's one navy (same as the footer), soft brand light ---------- */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-navy-deep">
+        <div className="mm-grid-dark absolute inset-0 opacity-60 [mask-image:radial-gradient(70%_60%_at_50%_50%,#000,transparent)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(55%_50%_at_50%_50%,rgb(4_61_116/0.9),transparent_75%)]" />
+        <p key={cur.href} className="cat-ghost absolute inset-x-0 top-[46%] -translate-y-1/2 select-none whitespace-nowrap text-center font-display text-[clamp(5rem,17vw,16rem)] font-extrabold uppercase leading-none tracking-[-0.05em] text-white/[0.04]">
+          {cur.title}
+        </p>
+        {/* soft floor under the cards */}
+        <div className="absolute inset-x-[15%] bottom-[12%] h-[18%] rounded-[50%] bg-[radial-gradient(50%_50%_at_50%_50%,rgb(101_194_199/0.14),transparent_72%)]" />
+      </div>
+
+      {heading}
+
+      {/* ---------- 3D stage ---------- */}
       <div
         ref={stage}
-        className="relative min-h-[27rem] flex-1 touch-pan-y select-none overflow-hidden sm:min-h-[30rem]"
-        onPointerDown={(e) => { start.current = { x: e.clientX, moved: false }; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
+        className="relative min-h-0 flex-1 touch-pan-y select-none [perspective:1800px]"
+        onPointerDown={(e) => { if ((e.target as HTMLElement).closest("a,button")) return; start.current = { x: e.clientX, moved: false }; (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); }}
         onPointerMove={(e) => {
           if (!start.current) return;
           const dx = e.clientX - start.current.x;
@@ -84,111 +112,180 @@ export function CategoryCarousel({ items }: { items: CarouselCategory[] }) {
         }}
         onPointerUp={() => {
           if (!start.current) return;
-          const steps = Math.round(-drag / (gap * 0.55));
+          const steps = Math.round(-drag / (gap * 0.5));
           if (steps) go(Math.max(-2, Math.min(2, steps)));
           setDrag(0);
           window.setTimeout(() => (start.current = null), 0);
         }}
         onPointerCancel={() => { start.current = null; setDrag(0); }}
-        role="region"
-        aria-roledescription="carousel"
-        aria-label="Categories"
+        role="region" aria-roledescription="carousel" aria-label="Categories"
       >
-        {/* edges melt into the backdrop */}
-        <span aria-hidden className="pointer-events-none absolute inset-y-0 start-0 z-30 w-[10%] bg-gradient-to-r from-abyss to-transparent" />
-        <span aria-hidden className="pointer-events-none absolute inset-y-0 end-0 z-30 w-[10%] bg-gradient-to-l from-abyss to-transparent" />
-
         {items.map((c, i) => {
           const d = rel(i);
           const pos = d + drag / gap;
           const abs = Math.abs(pos);
-          if (abs > 3.2) return null; // off-stage cards aren't rendered
-          const phi = pos * (gap / R);                 // angle on the arc
-          const x = R * Math.sin(phi);
-          const y = R * (1 - Math.cos(phi));           // cards step down along the curve
-          const turn = (phi * 180) / Math.PI * 0.85;   // tilt with the curve
-          const scale = 1 - Math.min(abs, 2.5) * 0.07;
-          const dim = Math.min(abs, 2) * 0.32;          // neighbours are darker
+          if (abs > 2.6) return null;
+          const s = Math.sign(pos);
+          const x = pos * gap;
+          const z = -Math.min(abs, 2.5) * w * 0.42;
+          const y = Math.pow(Math.min(abs, 2.5), 1.4) * h * 0.07;   // neighbours sit lower
+          const turn = -s * Math.min(abs, 1) * 30 - s * Math.max(0, Math.min(abs, 2.5) - 1) * 10;
           const center = d === 0;
           return (
-            <Link
-              key={c.href}
-              href={c.href}
-              prefetch={false}
-              draggable={false}
-              tabIndex={center ? 0 : -1}
-              aria-hidden={!center}
+            <div key={c.href}
+              className={cn("absolute left-1/2 top-1/2 will-change-transform [transform-style:preserve-3d]",
+                drag ? "" : "transition-[transform,opacity] duration-[1000ms] ease-[cubic-bezier(.2,.8,.2,1)]")}
+              style={{
+                width: w, height: h,
+                transform: `translate3d(calc(-50% + ${x}px), calc(-54% + ${y}px), ${z}px) rotateY(${turn}deg)`,
+                zIndex: 20 - Math.round(abs * 4),
+                opacity: 1 - Math.max(0, abs - 1.8) * 1.1,
+              }}
               onClick={(e) => {
                 if (start.current?.moved) { e.preventDefault(); return; }
                 if (!center) { e.preventDefault(); go(d); }
               }}
-              className={cn(
-                "group absolute left-1/2 flex flex-col overflow-hidden rounded-[1.75rem] border p-2 will-change-transform [backface-visibility:hidden]",
-                center
-                  ? "border-white/30 bg-[#123a63] shadow-[0_60px_120px_-40px_rgb(0_0_0/0.85),0_0_0_1px_rgb(101_194_199/0.25)]"
-                  : "border-white/10 bg-[#0c2f55] shadow-[0_30px_60px_-30px_rgb(0_0_0/0.7)]",
-                drag ? "" : "transition-[transform,opacity] duration-[900ms] ease-[var(--ease-out-soft)]",
-              )}
-              style={{
-                top, width: w, height: h,
-                transformOrigin: "50% 100%",
-                transform: `translate3d(calc(-50% + ${x}px), ${y}px, 0) rotate(${turn}deg) scale(${scale})`,
-                zIndex: 20 - Math.round(abs * 4),
-                opacity: 1 - Math.max(0, abs - 2) * 0.9,
-              }}
+              aria-hidden={!center}
+              inert={!center}
             >
-              {/* photo plate */}
-              <span className="relative block flex-1 overflow-hidden rounded-[1.35rem] bg-[radial-gradient(80%_70%_at_50%_40%,#fff,#e6edf2)]">
-                {c.image && (
-                  <Image src={c.image} alt="" fill sizes="(min-width:640px) 340px, 64vw" draggable={false} loading={abs < 1.5 ? "eager" : "lazy"}
-                    className="object-contain p-[12%] mix-blend-multiply transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-105" />
-                )}
-                <span className={cn("absolute inset-x-0 top-3 flex justify-center transition-[opacity,transform] duration-500", center ? "opacity-100" : "-translate-y-1 opacity-0")}>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-navy-deep px-3 py-1.5 text-xs font-medium text-white">
-                    Shop now <ArrowUpRight className="size-3.5" />
-                  </span>
-                </span>
-              </span>
-              {/* caption */}
-              <span className="flex items-end justify-between gap-3 px-2.5 pb-1.5 pt-3 text-white">
-                <span className="min-w-0">
-                  <span className={cn("block font-display font-semibold leading-tight", "line-clamp-2", center ? "text-lg sm:text-xl" : "text-sm sm:text-base")}>{c.title}</span>
-                  <span className="mt-0.5 block text-xs text-white/65 sm:text-sm">{c.count} products</span>
-                </span>
-                <span className={cn("shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-white/60 transition-opacity", center ? "opacity-100" : "opacity-0")} dir="ltr">
-                  {i + 1} / {n}
-                </span>
-              </span>
-              {/* dimming veil for the neighbours */}
-              <span aria-hidden className="pointer-events-none absolute inset-0 rounded-[1.75rem] bg-abyss transition-opacity duration-[900ms]" style={{ opacity: dim }} />
-            </Link>
+              <CategoryCard c={c} index={i} n={n} center={center} active={active} near={abs < 1.6} narrow={narrow} w={w} h={h} dim={Math.min(abs, 2) * 0.36} />
+            </div>
           );
         })}
       </div>
 
-      {/* control pill */}
-      <div className="relative z-30 flex flex-col items-center gap-3 px-4 pb-10 pt-2 sm:pb-14">
-        <div className="flex w-full max-w-md items-center gap-3 rounded-full border border-white/15 bg-white/[0.06] p-2 text-white backdrop-blur-md">
-          <button type="button" onClick={() => go(-1)} className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20" aria-label="Previous category">
+      {/* ---------- controls ---------- */}
+      <div className="relative z-30 flex flex-col items-center gap-2.5 px-4 pb-5 pt-1 sm:pb-7">
+        <div className="flex w-full max-w-md items-center gap-3 rounded-xl border border-white/15 bg-white/[0.07] p-2 text-white backdrop-blur-md">
+          <button type="button" onClick={() => go(-1)} className="grid size-11 shrink-0 place-items-center rounded-lg bg-white/10 transition-colors hover:bg-white/20" aria-label="Previous category">
             <ArrowLeft className="size-4" />
           </button>
           <Link href={cur.href} className="group flex min-w-0 flex-1 items-center gap-3">
-            <span className="relative size-11 shrink-0 overflow-hidden rounded-full bg-white">
-              {cur.image && <Image src={cur.image} alt="" fill sizes="44px" className="object-contain p-1.5 mix-blend-multiply" />}
-            </span>
+            <span className="size-3 shrink-0 rounded-full transition-colors duration-700" style={{ background: tint.a }} />
             <span key={cur.href} className="min-w-0 animate-[fade_.4s_ease]">
               <span className="block truncate text-sm font-semibold group-hover:text-teal">{cur.title}</span>
               <span className="block truncate text-xs text-white/60">{cur.count} products<span className="max-sm:hidden"> · Shop the range</span></span>
             </span>
           </Link>
-          <button type="button" onClick={() => go(1)} className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 transition-colors hover:bg-white/20" aria-label="Next category">
+          <span className="hidden shrink-0 font-mono text-xs tabular-nums text-white/50 sm:block" dir="ltr">{String(active + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}</span>
+          <button type="button" onClick={() => go(1)} className="grid size-11 shrink-0 place-items-center rounded-lg bg-white/10 transition-colors hover:bg-white/20" aria-label="Next category">
             <ArrowRight className="size-4" />
           </button>
         </div>
         <ol className="flex gap-1.5" aria-hidden>
-          {items.map((c, i) => <li key={c.href} className={cn("h-1.5 rounded-full transition-all duration-500", i === active ? "w-6 bg-teal" : "w-1.5 bg-white/30")} />)}
+          {items.map((c, i) => <li key={c.href} className={cn("h-1 rounded-full transition-all duration-500", i === active ? "w-7 bg-white" : "w-2 bg-white/25")} />)}
         </ol>
       </div>
     </div>
+  );
+}
+
+function CategoryCard({ c, index, n, center, active, narrow, w, h, dim }: {
+  c: CarouselCategory; index: number; n: number; center: boolean; active: number; near: boolean; narrow: boolean; w: number; h: number; dim: number;
+}) {
+  const tint = TINTS[index % TINTS.length];
+  const hero = c.products.find((p) => p.image)?.image ?? c.image;
+  // "&" and other short joiners stay on the line before them
+  const words = c.title.split(" ").reduce<string[]>((acc, wd) => {
+    if (acc.length && wd.length <= 2) acc[acc.length - 1] += ` ${wd}`; else acc.push(wd);
+    return acc;
+  }, []);
+  // as many product rows as the card's height allows (1–3), so the button is never cut off
+  const rows = narrow ? Math.floor((h * 0.5 - 84) / 60) : Math.floor((h * 0.9 - 130) / 64);
+  const list = c.products.slice(0, Math.max(1, Math.min(3, rows)));
+  // the title fills the colour shape: sized by its longest word, never spilling out
+  const longest = Math.max(...words.map((x) => x.length), 4);
+  const blobW = narrow ? w : w * 0.54;
+  const titlePx = Math.min(narrow ? 40 : 60, (blobW * 0.78) / (longest * 0.68));
+  // the product photo sits in a white frame below the title — never on top of it
+  const blobH = narrow ? h * 0.5 : h;
+  const titleTop = blobH * (narrow ? 0.08 : 0.09);
+  const plateTop = titleTop + words.length * titlePx * 0.9 + blobH * 0.05;
+
+  return (
+    <div className="group/card relative size-full">
+      {/* the card body (clipped) */}
+      <div className={cn("absolute inset-0 overflow-hidden rounded-xl bg-[#f5f8fb] ring-1 ring-white/50 transition-shadow duration-700",
+        center ? "shadow-[0_70px_120px_-40px_rgb(0_0_0/0.85)]" : "shadow-[0_40px_80px_-40px_rgb(0_0_0/0.7)]")}>
+        {/* colour blob */}
+        <div className={cn("absolute", narrow ? "inset-x-0 top-0 h-[50%]" : "inset-y-0 start-0 w-[54%]")}
+          style={{
+            background: `linear-gradient(150deg, ${tint.a}, ${tint.b})`,
+            borderRadius: narrow ? "0 0 62% 18% / 0 0 26% 12%" : "0 58% 34% 0 / 0 46% 54% 0",
+          }}>
+          <span aria-hidden className="absolute -start-6 bottom-6 size-24 rounded-full bg-white/15 blur-xl" />
+          <p key={center ? `t${active}` : "t"} className={cn("absolute start-[7%] max-w-[86%] whitespace-nowrap font-display font-extrabold uppercase leading-[0.9] tracking-[-0.04em] text-white", center && "cat-title-in")}
+            style={{ fontSize: titlePx, top: titleTop }}>
+            {words.map((wd, k) => <span key={k} className="block">{wd}</span>)}
+          </p>
+          {hero && (
+            <span key={center ? `p${active}` : "p"}
+              className={cn("absolute start-[7%] overflow-hidden rounded-lg bg-white shadow-[0_24px_40px_-22px_rgb(0_0_0/0.5)]", narrow ? "end-[30%]" : "end-[24%]", center && "cat-pop")}
+              style={{ top: plateTop, bottom: blobH * (narrow ? 0.1 : 0.08) }}>
+              <Image src={hero} alt="" fill sizes="(min-width:760px) 20vw, 50vw"
+                className="object-contain p-[8%] transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover/card:scale-[1.05]" />
+            </span>
+          )}
+        </div>
+
+        {/* details */}
+        <div className={cn("absolute flex flex-col", narrow ? "inset-x-0 bottom-0 top-[50%] px-4 pb-4 pt-3" : "inset-y-0 end-0 w-[46%] py-[5%] pe-[5%] ps-[3%]")}>
+          {!narrow && (
+            <>
+              <p className="flex items-baseline justify-between gap-3">
+                <span className="text-sm font-medium text-navy-deep">{c.count} products</span>
+                <span className="font-mono text-[0.66rem] tracking-[0.16em] text-slate-400" dir="ltr">{String(index + 1).padStart(2, "0")} / {String(n).padStart(2, "0")}</span>
+              </p>
+              <p className="mt-4 grid grid-cols-[1fr_auto] border-b border-slate-200 pb-2 font-mono text-[0.6rem] uppercase tracking-[0.16em] text-slate-400">
+                <span>Product</span><span>Price</span>
+              </p>
+            </>
+          )}
+          <ul className={cn("flex flex-col", narrow ? "gap-1" : "")}>
+            {list.map((p) => <Row key={p.id} p={p} compact={narrow} />)}
+          </ul>
+          <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+            {narrow && <span className="text-xs text-slate-500">{c.count} products</span>}
+            <Link href={c.href} prefetch={false}
+              className="ms-auto inline-flex min-h-11 items-center gap-2 rounded-lg bg-navy-deep px-4 text-sm font-medium text-white transition-[background-color,gap] duration-300 hover:gap-3 hover:bg-navy">
+              Shop category <ArrowRight className="size-4" />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* dimming veil for the neighbours */}
+      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl bg-abyss transition-opacity duration-[1000ms]" style={{ opacity: dim }} />
+    </div>
+  );
+}
+
+function Row({ p, compact }: { p: CarouselProduct; compact: boolean }) {
+  const [done, setDone] = useState(false);
+  const href = `/products/${encodeURIComponent(p.slug)}`;
+  const canAdd = p.in_stock && !p.has_variants;
+  return (
+    <li className={cn("flex items-center gap-3 border-b border-slate-200/80", compact ? "py-1.5" : "py-2.5")}>
+      <Link href={href} prefetch={false} className="product-tile relative size-10 shrink-0 overflow-hidden rounded-md">
+        {p.image && <Image src={p.image} alt="" fill sizes="40px" className="object-contain p-1" />}
+      </Link>
+      <Link href={href} prefetch={false} className="min-w-0 flex-1 truncate text-[0.82rem] text-ink hover:underline">{p.name}</Link>
+      <span className="shrink-0 text-[0.8rem] font-medium tabular-nums text-navy-deep" dir="ltr">{formatPrice(p.price, "en")}</span>
+      {canAdd ? (
+        <button type="button" aria-label={done ? `Added: ${p.name}` : `Add ${p.name} to cart`}
+          onClick={() => {
+            cart.add({ type: "product", id: p.id, variantId: null, snapshot: { slug: p.slug, name_en: p.name, name_ar: null, image: p.image, price: p.price } });
+            setDone(true); window.setTimeout(() => setDone(false), 1400);
+          }}
+          className={cn("grid size-11 shrink-0 place-items-center rounded-lg transition-colors -me-2", done ? "text-success" : "text-navy hover:bg-slate-100")}>
+          {done ? <Check className="size-4" /> : <Plus className="size-4" />}
+        </button>
+      ) : (
+        <Link href={href} prefetch={false} aria-label={`${p.in_stock ? "Choose options" : "View"}: ${p.name}`}
+          className="grid size-11 shrink-0 place-items-center rounded-lg text-slate-400 transition-colors -me-2 hover:bg-slate-100 hover:text-navy">
+          <ArrowUpRight className="size-4" />
+        </Link>
+      )}
+    </li>
   );
 }

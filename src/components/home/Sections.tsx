@@ -48,7 +48,7 @@ export function CategoryMosaic({ categories, stats, t, locale, title, audience }
   );
 }
 
-export function BrandStrip({ brands, title }: { brands: (Brand & { count?: number })[]; title: string }) {
+export function BrandStrip({ brands, title, fan }: { brands: (Brand & { count?: number })[]; title: string; fan?: React.ReactNode }) {
   if (!brands.length) return null;
   const row = (hidden: boolean) => (
     <ul className="flex shrink-0 items-center" aria-hidden={hidden || undefined}>
@@ -64,11 +64,15 @@ export function BrandStrip({ brands, title }: { brands: (Brand & { count?: numbe
     </ul>
   );
   return (
-    <section className="overflow-hidden border-y border-line py-8 lg:py-12" aria-labelledby="brands-title">
-      <div className="container-x mb-8 flex items-end justify-between">
-        <h2 id="brands-title" className="eyebrow">{title}</h2>
-        <p className="font-mono text-xs text-muted">{brands.length} brands</p>
+    <section className="overflow-hidden border-y border-line bg-[radial-gradient(70%_60%_at_50%_45%,#eef7f8,#fff_75%)] py-12 lg:py-16" aria-labelledby="brands-title">
+      <div className="container-x mb-4 flex flex-col items-center text-center">
+        <p className="eyebrow mb-3">{title}</p>
+        <h2 id="brands-title" className="display max-w-2xl text-[clamp(1.9rem,3.6vw,3rem)] leading-[0.98]">
+          Trusted names, <span className="font-serif font-normal italic text-teal-strong">one store.</span>
+        </h2>
+        <p className="mt-3 max-w-md text-muted">{brands.length} brands across the catalogue — tap one to see everything we stock from it.</p>
       </div>
+      {fan}
       <div className="marquee" style={{ ["--marquee-speed" as string]: `${Math.max(30, brands.length * 4)}s` }}>
         {row(false)}
         {row(true)}
@@ -136,29 +140,50 @@ export function FeedbackWall({ items }: { items: Feedback[] }) {
   // enough cards to fill wide screens before the loop repeats
   const loop = items.length < 6 ? Array.from({ length: Math.ceil(6 / items.length) }, () => items).flat() : items;
   const row = (hidden: boolean) => (
-    <ul className="flex shrink-0 gap-4 pe-4" aria-hidden={hidden || undefined}>
+    <ul className="flex shrink-0 gap-5 pe-5" aria-hidden={hidden || undefined}>
       {loop.map((f, i) => (
-        <li key={`${hidden}-${f.id}-${i}`} className="w-[15rem] shrink-0 sm:w-[17rem]">
-          <figure className="group relative flex aspect-[4/5] flex-col overflow-hidden rounded-[1.5rem] bg-navy-deep p-2.5 shadow-[0_30px_60px_-40px_rgb(2_42_82/0.6)]">
+        <li key={`${hidden}-${f.id}-${i}`} className="w-[16.5rem] shrink-0 sm:w-[19rem]">
+          <figure className="group relative isolate flex h-full min-h-[17rem] flex-col overflow-hidden rounded-xl bg-[linear-gradient(160deg,#0a3a6b,#022a52_55%,#021c38)] p-4 text-white shadow-[0_40px_70px_-40px_rgb(2_28_56/0.8)] ring-1 ring-white/10 transition-transform duration-500 hover:-translate-y-1">
+            {/* the store mark as a watermark */}
+            <Image src="/brand/eds-mark.png" alt="" aria-hidden width={256} height={256}
+              className="pointer-events-none absolute -bottom-14 -end-14 -z-10 size-56 opacity-[0.07] grayscale invert" />
+            <span aria-hidden className="absolute -start-16 -top-16 -z-10 size-48 rounded-full bg-[radial-gradient(circle,rgb(101_194_199/0.35),transparent_65%)]" />
+
+            {/* branded header */}
+            <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white p-1">
+                <Image src="/brand/eds-mark.png" alt="" width={32} height={32} className="size-7" />
+              </span>
+              <span className="min-w-0 leading-tight">
+                <span className="block text-sm font-semibold">Al Esraa Dental Store</span>
+                <span className="block font-mono text-[0.6rem] uppercase tracking-[0.16em] text-teal">Customer message</span>
+              </span>
+            </div>
+
+            {/* the message */}
             {f.image_url ? (
-              <span className="relative block flex-1 overflow-hidden rounded-[1.1rem] bg-aqua">
-                <Image src={f.image_url} alt={hidden ? "" : `Feedback${f.author ? ` from ${f.author}` : ""}`} fill sizes="272px"
-                  className="object-cover object-top transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]" />
-                <span aria-hidden className="absolute inset-0 rounded-[1.1rem] ring-1 ring-inset ring-navy/10" />
-                <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(0deg,rgb(2_42_82/0.55),transparent)]" />
+              <span className="relative mt-3 block flex-1 overflow-hidden rounded-lg bg-white/5 ring-1 ring-white/10">
+                <Image src={f.image_url} alt={hidden ? "" : `Feedback${f.author ? ` from ${f.author}` : ""}`} fill sizes="304px"
+                  className="object-cover object-top transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.03]" />
               </span>
             ) : (
-              <blockquote className="flex flex-1 flex-col justify-center rounded-[1.1rem] bg-aqua p-6 text-lg leading-snug text-navy-deep">
-                <span className="font-serif text-5xl leading-none text-teal-strong">“</span>
-                <span className="line-clamp-[8]">{f.quote}</span>
+              <blockquote className="relative mt-4 flex flex-1 flex-col">
+                <span aria-hidden className="font-serif text-6xl leading-[0.6] text-teal">“</span>
+                <span className="mt-3 rounded-lg rounded-tl-none bg-white/[0.08] px-4 py-3 text-[1.02rem] leading-relaxed text-white/90 ring-1 ring-white/10">
+                  <span className="line-clamp-[7]">{f.quote}</span>
+                </span>
               </blockquote>
             )}
-            <figcaption className="flex items-center justify-between gap-2 px-2 pb-1 pt-3 text-white">
+
+            {/* who said it */}
+            <figcaption className="mt-4 flex items-center gap-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal font-semibold text-navy-deep">
+                {(f.author || "E").trim().charAt(0).toUpperCase()}
+              </span>
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{f.author || "EDS customer"}</span>
                 {f.role_en && <span className="block truncate text-xs text-white/55">{f.role_en}</span>}
               </span>
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-teal font-serif text-lg text-navy-deep">”</span>
             </figcaption>
           </figure>
         </li>
@@ -166,14 +191,17 @@ export function FeedbackWall({ items }: { items: Feedback[] }) {
     </ul>
   );
   return (
-    <section className="overflow-hidden pb-12 pt-4 lg:pb-16" aria-labelledby="feedback-title">
+    <section className="overflow-hidden py-14 lg:py-20" aria-labelledby="feedback-title">
       <div className="container-x mb-8 flex flex-wrap items-end justify-between gap-4">
-        <h2 id="feedback-title" className="display text-[clamp(1.9rem,3.6vw,3rem)] leading-[0.95]">
-          Straight from <span className="font-serif font-normal italic text-teal-strong">our customers.</span>
-        </h2>
+        <div>
+          <p className="eyebrow mb-3">Customer feedback</p>
+          <h2 id="feedback-title" className="display text-[clamp(1.9rem,3.6vw,3rem)] leading-[0.95]">
+            Straight from <span className="font-serif font-normal italic text-teal-strong">our customers.</span>
+          </h2>
+        </div>
         <p className="font-mono text-xs uppercase tracking-[0.14em] text-muted">Real messages · unedited</p>
       </div>
-      <div className="marquee marquee-rev" style={{ ["--marquee-speed" as string]: `${Math.max(40, loop.length * 7)}s` }}>
+      <div className="marquee marquee-rev" style={{ ["--marquee-speed" as string]: `${Math.max(45, loop.length * 8)}s` }}>
         {row(false)}
         {row(true)}
       </div>
@@ -221,26 +249,26 @@ export function SaleBand({ products, t, locale }: { products: CatalogProduct[]; 
     <p aria-hidden={hidden || undefined} className="flex shrink-0 items-center">
       {Array.from({ length: 4 }, (_, i) => (
         <span key={i} className="display flex items-center gap-8 pe-8 text-[clamp(2.6rem,6vw,5.5rem)] leading-none tracking-[-0.05em]">
-          <span className={i % 2 ? "outline-num text-teal" : "text-white"}>On sale</span>
+          <span className={i % 2 ? "font-serif font-normal italic tracking-[-0.02em] text-teal-strong" : "text-navy"}>On sale</span>
           <span className="size-4 rounded-full bg-teal sm:size-6" />
         </span>
       ))}
     </p>
   );
   return (
-    <section className="on-dark relative overflow-hidden bg-navy-deep py-10 text-white lg:py-14" aria-labelledby="sale-title">
-      <div aria-hidden className="mm-grid-dark absolute inset-0" />
+    <section className="relative overflow-hidden bg-aqua py-10 lg:py-14" aria-labelledby="sale-title">
+      <div aria-hidden className="mm-grid absolute inset-0" />
       <h2 id="sale-title" className="sr-only">On sale</h2>
       <div className="relative marquee" style={{ ["--marquee-speed" as string]: "38s" }}>{word(false)}{word(true)}</div>
-      <div className="container-x relative mt-5 flex flex-wrap items-end justify-between gap-4 lg:pe-[8.5rem]">
-        <p className="max-w-md text-lg text-white/70">
-          {best > 0 ? <>Up to <span className="font-semibold text-teal">{best}% off</span> — while stock lasts.</> : "Limited-time prices — while stock lasts."}
+      <div className="container-x relative mt-5 flex flex-wrap items-center gap-x-5 gap-y-3 lg:pe-36">
+        <p className="max-w-md text-lg text-muted">
+          {best > 0 ? <>Up to <span className="font-semibold text-teal-strong">{best}% off</span> — while stock lasts.</> : "Limited-time prices — while stock lasts."}
         </p>
-        <Link href="/offers" className="btn btn-teal">All offers</Link>
+        <Link href="/offers" className="btn btn-primary">All offers</Link>
       </div>
-      <div className="container-x relative mt-5">
+      <div className="container-x relative mt-6">
         <Rail label="On sale">
-          {products.map((p) => <ProductCard key={p.id} product={p} locale={locale} t={t} tone="dark" />)}
+          {products.map((p) => <ProductCard key={p.id} product={p} locale={locale} t={t} />)}
         </Rail>
       </div>
     </section>
