@@ -32,7 +32,7 @@ export function CategoryCarousel({ items }: { items: CarouselCategory[] }) {
     const ro = new ResizeObserver(() => {
       const cw = el.clientWidth;
       setNarrow(cw < 640);
-      setW(cw < 640 ? Math.min(cw * 0.58, 230) : Math.min(290, cw * 0.21));
+      setW(cw < 640 ? Math.min(cw * 0.7, 270) : Math.min(290, cw * 0.21));
     });
     ro.observe(el);
     const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.3 });
@@ -69,7 +69,7 @@ export function CategoryCarousel({ items }: { items: CarouselCategory[] }) {
     >
       <div
         ref={stage}
-        className="relative h-[clamp(19rem,30vw,23.5rem)] touch-pan-y select-none overflow-hidden [perspective:1600px]"
+        className="relative h-[clamp(25rem,118vw,29rem)] touch-pan-y sm:h-[clamp(19rem,30vw,23.5rem)] select-none overflow-hidden [perspective:1600px]"
         onPointerDown={(e) => { start.current = { x: e.clientX, moved: false }; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
         onPointerMove={(e) => {
           if (!start.current) return;
@@ -124,7 +124,7 @@ export function CategoryCarousel({ items }: { items: CarouselCategory[] }) {
                 drag ? "" : "transition-[transform,opacity] duration-700 ease-[var(--ease-out-soft)]",
               )}
               style={{
-                width: w, height: w * 1.18,
+                width: w, height: w * (narrow ? 1.38 : 1.18),
                 transform: `translate3d(calc(-50% + ${pos * gap}px), -50%, ${depth}px) rotateY(${turn}deg)`,
                 zIndex: 20 - Math.round(abs * 4),
                 opacity: shown ? 1 - Math.max(0, abs - 1.7) * 0.7 : 0,
@@ -147,7 +147,7 @@ export function CategoryCarousel({ items }: { items: CarouselCategory[] }) {
               {/* glass caption */}
               <span className="flex items-end justify-between gap-3 px-2.5 pb-1.5 pt-3 text-white">
                 <span className="min-w-0">
-                  <span className={cn("block truncate font-display font-semibold leading-tight", center ? "text-lg sm:text-xl" : "text-sm sm:text-base")}>{c.title}</span>
+                  <span className={cn("block font-display font-semibold leading-tight", narrow ? "line-clamp-2" : "truncate", center ? "text-lg sm:text-xl" : "text-sm sm:text-base")}>{c.title}</span>
                   <span className="mt-0.5 block text-xs text-white/65 sm:text-sm">{c.count} products</span>
                 </span>
                 <span className={cn("shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-white/60 transition-opacity", center ? "opacity-100" : "opacity-0")} dir="ltr">
