@@ -1,7 +1,9 @@
 "use server";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { q, dbErrorMessage } from "@/lib/db";
+import { rememberCutouts } from "@/lib/image-background-store";
 import { requireAdmin, requireStaff } from "./auth";
 import { ENTITIES, isEntityKey } from "./entities";
 import { insertRow, updateRow } from "./sql";
@@ -26,6 +28,12 @@ export async function saveEntity(entity: string, id: string | null, values: unkn
   const row = parsed.data as Record<string, unknown>;
   try {
     const rid = id ? await updateRow(null, def.table, z.string().uuid().parse(id), row) : await insertRow(null, def.table, row);
+    // category photos can be a carousel showcase: check the background and, if white,
+    // save a copy without it, once, after the response
+    if (entity === "categories" && typeof row.image_url === "string") {
+      const photo = row.image_url;
+      after(() => rememberCutouts([photo]));
+    }
     await refreshStorefront();
     return { ok: true, id: rid };
   } catch (e) {

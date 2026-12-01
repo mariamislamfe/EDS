@@ -1,6 +1,8 @@
 "use server";
+import { after } from "next/server";
 import sanitizeHtml from "sanitize-html";
 import { z } from "zod";
+import { rememberBackgrounds } from "@/lib/image-background-store";
 import { requireAdmin, requireStaff } from "./auth";
 import { refreshStorefront, type ActionResult } from "./actions";
 import { dbErrorMessage, q, tx } from "@/lib/db";
@@ -152,6 +154,8 @@ export async function saveProduct(input: ProductPayload): Promise<ActionResult> 
         await c.query(`insert into related_products (product_id, related_id, sort_order) values ($1, $2, $3)`, [pid, rid, i]);
       return pid;
     });
+    // new photos get their background checked once, after the response
+    after(() => rememberBackgrounds([...p.images, ...p.variants.map((v) => v.image_url ?? "")]));
     await refreshStorefront();
     return { ok: true, id };
   } catch (e) {

@@ -5,26 +5,17 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatPrice } from "@/lib/i18n";
 import { cart } from "@/lib/store";
-import { useCleanImages } from "@/lib/useCleanImages";
 import { cn } from "@/lib/utils";
 
 export type CarouselProduct = { id: string; slug: string; name: string; price: number; image: string | null; in_stock: boolean; has_variants: boolean };
-export type CarouselCategory = { href: string; title: string; count: number; image: string | null; products: CarouselProduct[] };
+/**
+ * `hero`: the showcase photo, picked on the server. `transparent` = our saved copy with
+ * the white background removed; `cutout` without it = white background blended away.
+ */
+export type CarouselHero = { src: string; cutout: boolean; transparent: boolean };
+export type CarouselCategory = { href: string; title: string; count: number; hero: CarouselHero | null; products: CarouselProduct[] };
 
 const AUTO_MS = 6000;
-/** how many photos per category are checked for a clean (white) background */
-const HERO_CANDIDATES = 4;
-
-/** photos a category's showcase can use, best sellers first */
-const candidates = (c: CarouselCategory) =>
-  [...c.products.map((p) => p.image), c.image].filter((x): x is string => Boolean(x)).slice(0, HERO_CANDIDATES);
-
-/** the first photo with a clean white background, else the first photo */
-function pickHero(c: CarouselCategory, clean: Set<string>) {
-  const list = candidates(c);
-  const src = list.find((x) => clean.has(x)) ?? list[0];
-  return src ? { src, cutout: clean.has(src) } : null;
-}
 
 /**
  * Full-screen cinematic category stage — exactly one screen tall.
@@ -43,7 +34,6 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
   const [drag, setDrag] = useState(0);
   const [hover, setHover] = useState(false);
   const [visible, setVisible] = useState(false);
-  const [seen, setSeen] = useState(false);
   const [box, setBox] = useState({ w: 680, h: 410, narrow: false });
   const stage = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; moved: boolean } | null>(null);
@@ -63,13 +53,10 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
       }
     });
     ro.observe(el);
-    const io = new IntersectionObserver(([e]) => { setVisible(e.isIntersecting); if (e.isIntersecting) setSeen(true); }, { threshold: 0.35 });
+    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.35 });
     io.observe(el);
     return () => { ro.disconnect(); io.disconnect(); };
   }, []);
-
-  // the photos are checked only once the section has been on screen
-  const clean = useCleanImages(seen ? items.flatMap(candidates) : []);
 
   const go = useCallback((d: number) => setActive((a) => (a + d + n) % n), [n]);
 
@@ -158,7 +145,7 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
               aria-hidden={!center}
               inert={!center}
             >
-              <CategoryCard c={c} hero={seen && clean ? pickHero(c, clean.clean) : null} index={i} n={n} center={center} active={active} near={abs < 1.6} narrow={narrow} w={w} h={h} dim={Math.min(abs, 2) * 0.36} />
+              <CategoryCard c={c} hero={c.hero} index={i} n={n} center={center} active={active} near={abs < 1.6} narrow={narrow} w={w} h={h} dim={Math.min(abs, 2) * 0.36} />
             </div>
           );
         })}
@@ -191,7 +178,7 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
 }
 
 function CategoryCard({ c, hero, index, n, center, active, narrow, w, h, dim }: {
-  c: CarouselCategory; hero: { src: string; cutout: boolean } | null; index: number; n: number; center: boolean; active: number; near: boolean; narrow: boolean; w: number; h: number; dim: number;
+  c: CarouselCategory; hero: CarouselHero | null; index: number; n: number; center: boolean; active: number; near: boolean; narrow: boolean; w: number; h: number; dim: number;
 }) {
   // "&" and other short joiners stay on the line before them
   const words = c.title.split(" ").reduce<string[]>((acc, wd) => {
@@ -228,13 +215,20 @@ function CategoryCard({ c, hero, index, n, center, active, narrow, w, h, dim }: 
           {hero && (
             <span key={center ? `p${active}` : "p"}
               className={cn("absolute start-[6%]", narrow ? "end-[20%]" : "end-[14%]",
-                // white-background photos blend into the panel (no white box); others keep a neat frame
+                // cut-outs blend into the panel: the background is already gone in saved copies,
+                // and the blend turns any light floor shadow into a soft shadow; others keep a frame
                 hero.cutout ? "mix-blend-multiply" : "overflow-hidden rounded-xl bg-white shadow-[0_24px_40px_-22px_rgb(0_0_0/0.4)]",
                 center && "cat-pop")}
               style={{ top: titleEnd + panelH * 0.06, bottom: panelH * (narrow ? 0.05 : 0.07) }}>
-              <Image src={hero.src} alt="" fill sizes="(min-width:760px) 22vw, 60vw"
-                className={cn("object-contain transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover/card:scale-[1.05]",
-                  hero.cutout ? "brightness-[1.035] contrast-[1.04]" : "p-[8%]")} />
+              {hero.transparent ? (
+                // already sized (≤900 px) and served from our own cache-forever route
+                <Image src={hero.src} alt="" fill unoptimized
+                  className="object-contain drop-shadow-[0_14px_16px_rgb(2_42_82/0.16)] transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover/card:scale-[1.05]" />
+              ) : (
+                <Image src={hero.src} alt="" fill sizes="(min-width:760px) 22vw, 60vw"
+                  className={cn("object-contain transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover/card:scale-[1.05]",
+                    hero.cutout ? "brightness-[1.035] contrast-[1.04]" : "p-[8%]")} />
+              )}
             </span>
           )}
         </div>

@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { after } from "next/server";
 import { ArrowUpRight } from "lucide-react";
+import { getCleanBackgrounds, getCutouts, rememberBackgrounds, rememberCutouts } from "@/lib/image-background-store";
 import { MotionReady } from "@/components/fx/MotionLayer";
 import {
   browseProducts, getBanners, getBundles, getCategories, getGovernorates, getSettings, getSpecialties, getStoreLocations, getTaxonomyCounts, getTestimonials, getYears,
@@ -51,13 +53,35 @@ export default async function HomePage() {
     .slice(0, 12);
   // each category card lists its own best sellers (photos first)
   const catProducts = await Promise.all(carouselCats.map((c) => browseProducts({ category: c.slug, sort: "best", per_page: 8 })));
-  const carousel = carouselCats.map((c, i) => ({
-    href: `/categories/${c.slug}`, title: pick("en", c.name_en, c.name_ar), count: stats.category[c.slug]?.count ?? 0,
-    image: c.image_url ?? stats.category[c.slug]?.covers[0] ?? null,
-    products: photoFirst(catProducts[i].items).slice(0, 4).map((p) => ({
+  const catCards = carouselCats.map((c, i) => {
+    const products = photoFirst(catProducts[i].items).slice(0, 4).map((p) => ({
       id: p.id, slug: p.slug, name: pick("en", p.name_en, p.name_ar), price: p.price, image: p.image_url, in_stock: p.in_stock, has_variants: p.has_variants,
-    })),
-  }));
+    }));
+    const image = c.image_url ?? stats.category[c.slug]?.covers[0] ?? null;
+    // photos the card's showcase can use: best sellers first, then the category photo
+    const photos = [...products.map((p) => p.image), image].filter((x): x is string => Boolean(x)).slice(0, 4);
+    return { href: `/categories/${c.slug}`, title: pick("en", c.name_en, c.name_ar), count: stats.category[c.slug]?.count ?? 0, products, photos };
+  });
+  // the showcase prefers a photo on a white background (checked once and stored), shown
+  // as our saved cut-out with the background removed; anything missing is made after
+  // this response, so the next visit already has it
+  const allPhotos = catCards.flatMap((c) => c.photos);
+  const cleanBg = await getCleanBackgrounds(allPhotos);
+  const picked = catCards.map((c) => c.photos.find((x) => cleanBg.get(x)) ?? c.photos[0] ?? null);
+  const cutouts = await getCutouts(picked.filter((x): x is string => Boolean(x)));
+  if (allPhotos.some((u) => !cleanBg.has(u)) || picked.some((u) => u && cleanBg.get(u) && !cutouts.has(u)))
+    after(async () => {
+      await rememberBackgrounds(allPhotos);
+      const clean = await getCleanBackgrounds(allPhotos);
+      await rememberCutouts(catCards.map((c) => c.photos.find((x) => clean.get(x)) ?? "").filter(Boolean));
+    });
+  const carousel = catCards.map((c, i) => {
+    const card = { href: c.href, title: c.title, count: c.count, products: c.products };
+    const src = picked[i];
+    if (!src) return { ...card, hero: null };
+    const cut = cutouts.get(src);
+    return { ...card, hero: cut ? { src: cut.src, cutout: true, transparent: true } : { src, cutout: cleanBg.get(src) === true, transparent: false } };
+  });
 
   const brands = facets.facets.brands.sort((a, b) => b.count - a.count).slice(0, 18)
     .map((b) => ({ id: b.slug, slug: b.slug, name: b.name, logo_url: null, is_featured: false }));
