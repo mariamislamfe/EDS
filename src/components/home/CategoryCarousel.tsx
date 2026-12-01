@@ -5,20 +5,26 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatPrice } from "@/lib/i18n";
 import { cart } from "@/lib/store";
+import { useCleanImages } from "@/lib/useCleanImages";
 import { cn } from "@/lib/utils";
 
 export type CarouselProduct = { id: string; slug: string; name: string; price: number; image: string | null; in_stock: boolean; has_variants: boolean };
 export type CarouselCategory = { href: string; title: string; count: number; image: string | null; products: CarouselProduct[] };
 
 const AUTO_MS = 6000;
-/** each category gets its own colour (index-based, so it never changes between visits) */
-// brand colours only (logo navy #043D74 and teal #65C2C7), alternating
-const TINTS = [
-  { a: "#65c2c7", b: "#2f9ea6" },
-  { a: "#0b5596", b: "#043d74" },
-  { a: "#3fb0b7", b: "#1f7f88" },
-  { a: "#1d6aa6", b: "#06325f" },
-]
+/** how many photos per category are checked for a clean (white) background */
+const HERO_CANDIDATES = 4;
+
+/** photos a category's showcase can use, best sellers first */
+const candidates = (c: CarouselCategory) =>
+  [...c.products.map((p) => p.image), c.image].filter((x): x is string => Boolean(x)).slice(0, HERO_CANDIDATES);
+
+/** the first photo with a clean white background, else the first photo */
+function pickHero(c: CarouselCategory, clean: Set<string>) {
+  const list = candidates(c);
+  const src = list.find((x) => clean.has(x)) ?? list[0];
+  return src ? { src, cutout: clean.has(src) } : null;
+}
 
 /**
  * Full-screen cinematic category stage — exactly one screen tall.
@@ -26,9 +32,10 @@ const TINTS = [
  *    as a giant ghost title
  *  - cards on a 3D arc: the centre card faces the viewer; neighbours turn
  *    toward it, step back and down, and dim
- *  - each card: a colour blob with the category name, its best seller popping
- *    out of the card (white background removed in the browser), and the
- *    category's products listed with prices and quick add
+ *  - every card looks the same: a soft teal showcase with the category name
+ *    and its best seller standing on it as a cut-out (photos with a white
+ *    background are preferred and blended into the panel, so no white box),
+ *    plus the category's products listed with prices and quick add
  */
 export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]; heading?: React.ReactNode }) {
   const n = items.length;
@@ -36,6 +43,7 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
   const [drag, setDrag] = useState(0);
   const [hover, setHover] = useState(false);
   const [visible, setVisible] = useState(false);
+  const [seen, setSeen] = useState(false);
   const [box, setBox] = useState({ w: 680, h: 410, narrow: false });
   const stage = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; moved: boolean } | null>(null);
@@ -55,10 +63,13 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
       }
     });
     ro.observe(el);
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.35 });
+    const io = new IntersectionObserver(([e]) => { setVisible(e.isIntersecting); if (e.isIntersecting) setSeen(true); }, { threshold: 0.35 });
     io.observe(el);
     return () => { ro.disconnect(); io.disconnect(); };
   }, []);
+
+  // the photos are checked only once the section has been on screen
+  const clean = useCleanImages(seen ? items.flatMap(candidates) : []);
 
   const go = useCallback((d: number) => setActive((a) => (a + d + n) % n), [n]);
 
@@ -79,7 +90,6 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
     return d;
   };
   const cur = items[active];
-  const tint = TINTS[active % TINTS.length];
 
   return (
     <div className="relative flex h-[100svh] min-h-[38rem] flex-col overflow-hidden sm:min-h-[36rem]"
@@ -148,7 +158,7 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
               aria-hidden={!center}
               inert={!center}
             >
-              <CategoryCard c={c} index={i} n={n} center={center} active={active} near={abs < 1.6} narrow={narrow} w={w} h={h} dim={Math.min(abs, 2) * 0.36} />
+              <CategoryCard c={c} hero={seen && clean ? pickHero(c, clean.clean) : null} index={i} n={n} center={center} active={active} near={abs < 1.6} narrow={narrow} w={w} h={h} dim={Math.min(abs, 2) * 0.36} />
             </div>
           );
         })}
@@ -161,7 +171,7 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
             <ArrowLeft className="size-4" />
           </button>
           <Link href={cur.href} className="group flex min-w-0 flex-1 items-center gap-3">
-            <span className="size-3 shrink-0 rounded-full transition-colors duration-700" style={{ background: tint.a }} />
+            <span className="size-3 shrink-0 rounded-full bg-teal" />
             <span key={cur.href} className="min-w-0 animate-[fade_.4s_ease]">
               <span className="block truncate text-sm font-semibold group-hover:text-teal">{cur.title}</span>
               <span className="block truncate text-xs text-white/60">{cur.count} products<span className="max-sm:hidden"> · Shop the range</span></span>
@@ -180,11 +190,9 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
   );
 }
 
-function CategoryCard({ c, index, n, center, active, narrow, w, h, dim }: {
-  c: CarouselCategory; index: number; n: number; center: boolean; active: number; near: boolean; narrow: boolean; w: number; h: number; dim: number;
+function CategoryCard({ c, hero, index, n, center, active, narrow, w, h, dim }: {
+  c: CarouselCategory; hero: { src: string; cutout: boolean } | null; index: number; n: number; center: boolean; active: number; near: boolean; narrow: boolean; w: number; h: number; dim: number;
 }) {
-  const tint = TINTS[index % TINTS.length];
-  const hero = c.products.find((p) => p.image)?.image ?? c.image;
   // "&" and other short joiners stay on the line before them
   const words = c.title.split(" ").reduce<string[]>((acc, wd) => {
     if (acc.length && wd.length <= 2) acc[acc.length - 1] += ` ${wd}`; else acc.push(wd);
@@ -193,37 +201,40 @@ function CategoryCard({ c, index, n, center, active, narrow, w, h, dim }: {
   // as many product rows as the card's height allows (1–3), so the button is never cut off
   const rows = narrow ? Math.floor((h * 0.5 - 84) / 60) : Math.floor((h * 0.9 - 130) / 64);
   const list = c.products.slice(0, Math.max(1, Math.min(3, rows)));
-  // the title fills the colour shape: sized by its longest word, never spilling out
+  // the title fills the showcase: sized by its longest word, never spilling out
   const longest = Math.max(...words.map((x) => x.length), 4);
-  const blobW = narrow ? w : w * 0.54;
-  const titlePx = Math.min(narrow ? 40 : 60, (blobW * 0.78) / (longest * 0.68));
-  // the product photo sits in a white frame below the title — never on top of it
-  const blobH = narrow ? h * 0.5 : h;
-  const titleTop = blobH * (narrow ? 0.08 : 0.09);
-  const plateTop = titleTop + words.length * titlePx * 0.9 + blobH * 0.05;
+  const panelW = narrow ? w : w * 0.54;
+  const titlePx = Math.min(narrow ? 34 : 48, (panelW * 0.8) / (longest * 0.6));
+  // the product stands below the title, never on top of it
+  const panelH = narrow ? h * 0.5 : h;
+  const titleTop = panelH * (narrow ? 0.08 : 0.09);
+  const titleEnd = titleTop + words.length * titlePx * 0.98;
 
   return (
     <div className="group/card relative size-full">
       {/* the card body (clipped) */}
-      <div className={cn("absolute inset-0 overflow-hidden rounded-xl bg-[#f5f8fb] ring-1 ring-white/50 transition-shadow duration-700",
+      <div className={cn("absolute inset-0 overflow-hidden rounded-2xl bg-white ring-1 ring-white/60 transition-shadow duration-700",
         center ? "shadow-[0_70px_120px_-40px_rgb(0_0_0/0.85)]" : "shadow-[0_40px_80px_-40px_rgb(0_0_0/0.7)]")}>
-        {/* colour blob */}
-        <div className={cn("absolute", narrow ? "inset-x-0 top-0 h-[50%]" : "inset-y-0 start-0 w-[54%]")}
-          style={{
-            background: `linear-gradient(150deg, ${tint.a}, ${tint.b})`,
-            borderRadius: narrow ? "0 0 62% 18% / 0 0 26% 12%" : "0 58% 34% 0 / 0 46% 54% 0",
-          }}>
-          <span aria-hidden className="absolute -start-6 bottom-6 size-24 rounded-full bg-white/15 blur-xl" />
-          <p key={center ? `t${active}` : "t"} className={cn("absolute start-[7%] max-w-[86%] whitespace-nowrap font-display font-extrabold uppercase leading-[0.9] tracking-[-0.04em] text-white", center && "cat-title-in")}
+        {/* showcase: the same soft brand teal on every card */}
+        <div className={cn("absolute bg-[linear-gradient(160deg,#eef8f9_0%,#dbf0f2_55%,#c8e7ea_100%)]", narrow ? "inset-x-0 top-0 h-[50%]" : "inset-y-0 start-0 w-[54%]")}
+          style={{ borderRadius: narrow ? "0 0 62% 18% / 0 0 22% 10%" : "0 58% 34% 0 / 0 46% 54% 0" }}>
+          {/* light halo the product stands in front of */}
+          <span aria-hidden className="absolute inset-x-[10%] bottom-[4%] aspect-square max-h-[70%] rounded-full bg-[radial-gradient(closest-side,#fff_0%,rgb(255_255_255/0.6)_55%,transparent_100%)] mx-auto" />
+          <p key={center ? `t${active}` : "t"} className={cn("absolute start-[7%] max-w-[86%] whitespace-nowrap font-display font-bold leading-[0.98] tracking-[-0.035em] text-navy-deep", center && "cat-title-in")}
             style={{ fontSize: titlePx, top: titleTop }}>
             {words.map((wd, k) => <span key={k} className="block">{wd}</span>)}
           </p>
+          <span aria-hidden className="absolute start-[7%] h-[3px] w-10 rounded-full bg-teal" style={{ top: titleEnd + 8 }} />
           {hero && (
             <span key={center ? `p${active}` : "p"}
-              className={cn("absolute start-[7%] overflow-hidden rounded-lg bg-white shadow-[0_24px_40px_-22px_rgb(0_0_0/0.5)]", narrow ? "end-[30%]" : "end-[24%]", center && "cat-pop")}
-              style={{ top: plateTop, bottom: blobH * (narrow ? 0.1 : 0.08) }}>
-              <Image src={hero} alt="" fill sizes="(min-width:760px) 20vw, 50vw"
-                className="object-contain p-[8%] transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover/card:scale-[1.05]" />
+              className={cn("absolute start-[6%]", narrow ? "end-[20%]" : "end-[14%]",
+                // white-background photos blend into the panel (no white box); others keep a neat frame
+                hero.cutout ? "mix-blend-multiply" : "overflow-hidden rounded-xl bg-white shadow-[0_24px_40px_-22px_rgb(0_0_0/0.4)]",
+                center && "cat-pop")}
+              style={{ top: titleEnd + panelH * 0.06, bottom: panelH * (narrow ? 0.05 : 0.07) }}>
+              <Image src={hero.src} alt="" fill sizes="(min-width:760px) 22vw, 60vw"
+                className={cn("object-contain transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover/card:scale-[1.05]",
+                  hero.cutout ? "brightness-[1.035] contrast-[1.04]" : "p-[8%]")} />
             </span>
           )}
         </div>
@@ -255,7 +266,7 @@ function CategoryCard({ c, index, n, center, active, narrow, w, h, dim }: {
       </div>
 
       {/* dimming veil for the neighbours */}
-      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-xl bg-abyss transition-opacity duration-[1000ms]" style={{ opacity: dim }} />
+      <span aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl bg-abyss transition-opacity duration-[1000ms]" style={{ opacity: dim }} />
     </div>
   );
 }

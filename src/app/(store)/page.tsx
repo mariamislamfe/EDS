@@ -97,7 +97,7 @@ export default async function HomePage() {
               <div>
                 <p className="eyebrow mb-2">Shop by category</p>
                 <h2 id="cat-title" className="display text-[clamp(2rem,min(4vw,6.5svh),3.4rem)] leading-[0.95]">
-                  Browse by <span className="font-serif font-normal italic text-teal">category.</span>
+                  Browse by <span className="text-teal">category</span>
                 </h2>
               </div>
               <Link href="/shop" className="btn btn-outline-light max-sm:hidden">Shop all products <ArrowUpRight className="size-4" /></Link>
