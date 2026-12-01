@@ -39,13 +39,7 @@ export async function Header() {
       <a href="#main" className="sr-only z-[100] rounded-full bg-navy px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         {t.nav.skip}
       </a>
-      {annText && (
-        <div className="bg-navy-deep text-center text-[0.8rem] text-white">
-          <div className="container-x py-2">
-            {ann?.href ? <Link href={ann.href} className="underline-offset-4 hover:underline">{annText}</Link> : annText}
-          </div>
-        </div>
-      )}
+      {annText && <AnnouncementBar text={annText} href={ann?.href ?? null} />}
       <HeaderShell>
         <div className="container-x flex h-16 items-center gap-4 lg:h-[4.75rem]">
           <MobileMenu
@@ -70,5 +64,43 @@ export async function Header() {
         </div>
       </HeaderShell>
     </>
+  );
+}
+
+/**
+ * Announcement bar (Admin → Content): the message scrolls across in a loop and
+ * pauses under the pointer. The track holds two identical halves wider than any
+ * screen, so moving it by -50% loops seamlessly. Screen readers get the text
+ * once; under reduced motion it stands still.
+ */
+function AnnouncementBar({ text, href }: { text: string; href: string | null }) {
+  const unit = text.length * 7.5 + 56;                     // ≈ px per message + separator
+  const copies = Math.max(4, Math.ceil(2600 / unit));      // each half outruns a 2560 px screen
+  const speed = `${Math.round((copies * unit) / 55)}s`;    // ≈ 55 px per second
+  const half = (k: number) => (
+    <span key={k} className="flex shrink-0 items-center">
+      {Array.from({ length: copies }, (_, i) => (
+        <span key={i} className="flex items-center whitespace-nowrap">
+          <span className="font-medium tracking-[0.02em]">{text}</span>
+          <span className="mx-6 size-1.5 rounded-full bg-teal" />
+        </span>
+      ))}
+    </span>
+  );
+  const track = (
+    <span aria-hidden className="marquee" dir="ltr" style={{ "--marquee-speed": speed } as React.CSSProperties}>
+      {half(0)}{half(1)}
+    </span>
+  );
+  return (
+    <div className="overflow-hidden bg-navy-deep text-[0.8rem] text-white">
+      {href ? (
+        <Link href={href} className="block py-2 hover:text-teal">
+          <span className="sr-only">{text}</span>{track}
+        </Link>
+      ) : (
+        <p className="py-2"><span className="sr-only">{text}</span>{track}</p>
+      )}
+    </div>
   );
 }
