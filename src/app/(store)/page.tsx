@@ -60,7 +60,7 @@ export default async function HomePage() {
     const image = c.image_url ?? stats.category[c.slug]?.covers[0] ?? null;
     // photos the card's showcase can use: best sellers first, then the category photo
     const photos = [...products.map((p) => p.image), image].filter((x): x is string => Boolean(x)).slice(0, 4);
-    return { href: `/categories/${c.slug}`, title: pick("en", c.name_en, c.name_ar), count: stats.category[c.slug]?.count ?? 0, products, photos };
+    return { href: `/categories/${c.slug}`, title: pick("en", c.name_en, c.name_ar), aka: c.name_ar ?? "", count: stats.category[c.slug]?.count ?? 0, products, photos };
   });
   // the showcase prefers a photo on a white background (checked once and stored), shown
   // as our saved cut-out with the background removed; anything missing is made after
@@ -76,7 +76,7 @@ export default async function HomePage() {
       await rememberCutouts(catCards.map((c) => c.photos.find((x) => clean.get(x)) ?? "").filter(Boolean));
     });
   const carousel = catCards.map((c, i) => {
-    const card = { href: c.href, title: c.title, count: c.count, products: c.products };
+    const card = { href: c.href, title: c.title, aka: c.aka, count: c.count, products: c.products };
     const src = picked[i];
     if (!src) return { ...card, hero: null };
     const cut = cutouts.get(src);

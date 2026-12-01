@@ -1,8 +1,8 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Plus } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Plus, Search, X } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { formatPrice } from "@/lib/i18n";
 import { cart } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -13,7 +13,8 @@ export type CarouselProduct = { id: string; slug: string; name: string; price: n
  * the white background removed; `cutout` without it = white background blended away.
  */
 export type CarouselHero = { src: string; cutout: boolean; transparent: boolean };
-export type CarouselCategory = { href: string; title: string; count: number; hero: CarouselHero | null; products: CarouselProduct[] };
+/** `aka`: other names the category search should match (e.g. the Arabic name) */
+export type CarouselCategory = { href: string; title: string; aka?: string; count: number; hero: CarouselHero | null; products: CarouselProduct[] };
 
 const AUTO_MS = 6000;
 
@@ -59,13 +60,17 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
   }, []);
 
   const go = useCallback((d: number) => setActive((a) => (a + d + n) % n), [n]);
+  // once someone uses the search, the carousel stops turning by itself so the card they found stays put
+  const [hold, setHold] = useState(false);
+  const [found, setFound] = useState(0);
+  const pick = useCallback((i: number) => { setActive(i); setHold(true); setFound((f) => f + 1); }, []);
 
   useEffect(() => {
-    if (!visible || hover || start.current || n < 2) return;
+    if (!visible || hover || hold || start.current || n < 2) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const t = window.setTimeout(() => go(1), AUTO_MS);
     return () => window.clearTimeout(t);
-  }, [active, visible, hover, go, n]);
+  }, [active, visible, hover, hold, go, n]);
 
   if (!n) return null;
   const { w, h, narrow } = box;
@@ -95,6 +100,11 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
       </div>
 
       {heading}
+
+      {/* ---------- find a category: picking one brings its card to the centre ---------- */}
+      <div className="container-x relative z-40 pt-4 sm:pt-5">
+        <CategorySearch items={items} onPick={pick} onFocus={() => setHold(true)} />
+      </div>
 
       {/* ---------- 3D stage ---------- */}
       <div
@@ -145,7 +155,7 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
               aria-hidden={!center}
               inert={!center}
             >
-              <CategoryCard c={c} hero={c.hero} index={i} n={n} center={center} active={active} near={abs < 1.6} narrow={narrow} w={w} h={h} dim={Math.min(abs, 2) * 0.36} />
+              <CategoryCard c={c} hero={c.hero} found={center && found ? found : 0} index={i} n={n} center={center} active={active} near={abs < 1.6} narrow={narrow} w={w} h={h} dim={Math.min(abs, 2) * 0.36} />
             </div>
           );
         })}
@@ -177,8 +187,8 @@ export function CategoryCarousel({ items, heading }: { items: CarouselCategory[]
   );
 }
 
-function CategoryCard({ c, hero, index, n, center, active, narrow, w, h, dim }: {
-  c: CarouselCategory; hero: CarouselHero | null; index: number; n: number; center: boolean; active: number; near: boolean; narrow: boolean; w: number; h: number; dim: number;
+function CategoryCard({ c, hero, found, index, n, center, active, narrow, w, h, dim }: {
+  c: CarouselCategory; hero: CarouselHero | null; found: number; index: number; n: number; center: boolean; active: number; near: boolean; narrow: boolean; w: number; h: number; dim: number;
 }) {
   // "&" and other short joiners stay on the line before them
   const words = c.title.split(" ").reduce<string[]>((acc, wd) => {
@@ -259,6 +269,9 @@ function CategoryCard({ c, hero, index, n, center, active, narrow, w, h, dim }: 
         </div>
       </div>
 
+      {/* "here it is": a teal ring pulses once around the card picked from the search */}
+      {found > 0 && <span key={found} aria-hidden className="cat-found pointer-events-none absolute -inset-1.5 rounded-[1.3rem] ring-4 ring-teal" />}
+
       {/* dimming veil for the neighbours */}
       <span aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl bg-abyss transition-opacity duration-[1000ms]" style={{ opacity: dim }} />
     </div>
@@ -292,5 +305,125 @@ function Row({ p, compact }: { p: CarouselProduct; compact: boolean }) {
         </Link>
       )}
     </li>
+  );
+}
+
+/** lower-case, Arabic diacritics and tatweel removed, so "Endo" / "endo" / "إندو" all match */
+const norm = (s: string) => s.toLocaleLowerCase().normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g, "").trim();
+
+/**
+ * Category finder (combobox): type part of a name, pick a result, and the carousel
+ * brings that category's card to the centre. Focused with nothing typed, it lists
+ * every category. Arrow keys move through results, Enter picks, Escape closes.
+ */
+function CategorySearch({ items, onPick, onFocus }: { items: CarouselCategory[]; onPick: (i: number) => void; onFocus: () => void }) {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const warmed = useRef(false);
+  const id = useId();
+  const listId = `${id}-list`;
+
+  const term = norm(q);
+  const results = items
+    .map((c, i) => ({ c, i, at: norm(`${c.title} ${c.aka ?? ""}`).indexOf(term) }))
+    .filter((r) => !term || r.at >= 0)
+    .sort((a, b) => Number(a.at !== 0) - Number(b.at !== 0)); // names that start with it first
+  const cur = Math.min(hi, Math.max(0, results.length - 1));
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+
+  const choose = (i: number) => {
+    onPick(i);
+    setQ("");
+    setOpen(false);
+    input.current?.blur();
+  };
+
+  return (
+    <div ref={box} className="relative w-full sm:max-w-sm">
+      <Search aria-hidden className="pointer-events-none absolute start-3.5 top-1/2 z-10 size-4 -translate-y-1/2 text-white/60" />
+      <input
+        ref={input}
+        type="search"
+        value={q}
+        placeholder="Find a category…"
+        aria-label="Find a category"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={open && results.length ? `${id}-o${cur}` : undefined}
+        autoComplete="off"
+        enterKeyHint="go"
+        // 16px text: phones don't zoom the page when the box is focused
+        className="min-h-11 w-full rounded-xl border border-white/15 bg-white/[0.08] pe-10 ps-10 text-base text-white outline-none backdrop-blur-md transition-colors placeholder:text-white/50 focus:border-teal/70 focus:bg-white/[0.12] [&::-webkit-search-cancel-button]:hidden"
+        onFocus={() => {
+          setOpen(true);
+          onFocus();
+          // fetch the saved showcase photos now (~20 KB each), so a picked card arrives with its photo
+          if (!warmed.current) {
+            warmed.current = true;
+            items.forEach((c) => { if (c.hero?.transparent) new window.Image().src = c.hero.src; });
+          }
+        }}
+        onChange={(e) => { setQ(e.target.value); setHi(0); setOpen(true); }}
+        onKeyDown={(e) => {
+          // the carousel uses ←/→ to turn; inside the box they move the text cursor
+          if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.stopPropagation();
+          if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setHi((cur + 1) % Math.max(1, results.length)); }
+          if (e.key === "ArrowUp") { e.preventDefault(); setHi((cur - 1 + results.length) % Math.max(1, results.length)); }
+          if (e.key === "Enter" && open && results[cur]) { e.preventDefault(); choose(results[cur].i); }
+          if (e.key === "Escape") { if (q) setQ(""); else { setOpen(false); input.current?.blur(); } }
+        }}
+      />
+      {q && (
+        <button type="button" aria-label="Clear search" onClick={() => { setQ(""); setHi(0); input.current?.focus(); }}
+          className="absolute end-0 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-xl text-white/60 hover:text-white">
+          <X className="size-4" />
+        </button>
+      )}
+
+      {open && (
+        <div className="absolute inset-x-0 top-full mt-2 overflow-hidden rounded-xl bg-white text-navy-deep shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)] ring-1 ring-black/5">
+          {results.length ? (
+            <ul id={listId} role="listbox" aria-label="Categories" className="max-h-[min(18rem,45svh)] overflow-y-auto overscroll-contain py-1">
+              {results.map((r, k) => (
+                <li key={r.c.href} id={`${id}-o${k}`} role="option" aria-selected={k === cur}
+                  onPointerDown={(e) => e.preventDefault()} // keep focus in the box until the pick
+                  onPointerEnter={() => setHi(k)}
+                  onClick={() => choose(r.i)}
+                  className={cn("flex min-h-11 cursor-pointer items-center justify-between gap-3 px-4 py-2 text-sm", k === cur && "bg-[#eef8f9]")}>
+                  <span className="min-w-0 truncate font-medium">
+                    {term && r.at >= 0 && r.at < r.c.title.length ? (
+                      <>
+                        {r.c.title.slice(0, r.at)}
+                        <mark className="rounded-sm bg-teal/25 text-inherit">{r.c.title.slice(r.at, r.at + q.trim().length)}</mark>
+                        {r.c.title.slice(r.at + q.trim().length)}
+                      </>
+                    ) : r.c.title}
+                  </span>
+                  <span className="shrink-0 text-xs tabular-nums text-slate-500" dir="ltr">{r.c.count} products</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div id={listId} role="listbox" aria-label="Categories" className="px-4 py-3 text-sm">
+              <p className="text-slate-500">No category matches “<span className="break-all">{q.trim()}</span>”.</p>
+              <Link href={`/shop?q=${encodeURIComponent(q.trim())}`} className="mt-1 inline-flex min-h-11 items-center gap-1.5 font-medium text-navy hover:underline">
+                Search all products instead <ArrowRight className="size-4" />
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

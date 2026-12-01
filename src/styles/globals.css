@@ -398,3 +398,8 @@
   .marquee { animation: none; }
   .cine-curtain, .cine-title, .menu-panel, .drawer-end, .sheet-up, .hero-word, .hero-bg, .hero-copy, .hero-caret, .cat-float { animation: none !important; }
 }
+
+/* category search: the found card's ring pulses once */
+.cat-found { animation: cat-found 1.6s ease-out .55s both; }
+@keyframes cat-found { 0% { opacity: 0; transform: scale(1.04); } 25% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cat-found { animation: none; opacity: 0; } }
