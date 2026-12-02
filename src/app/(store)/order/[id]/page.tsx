@@ -4,10 +4,11 @@ import { z } from "zod";
 import { getSettings } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
-import { one } from "@/lib/db";
+import { one, q } from "@/lib/db";
 import { OrderDetail, type OrderData } from "@/components/checkout/OrderDetail";
 import { EmptyState } from "@/components/ui/Section";
 import { getCustomer } from "@/lib/customer/auth";
+import { RateOrder } from "@/components/checkout/RateOrder";
 import Link from "next/link";
 
 export const metadata: Metadata = { robots: { index: false } };
@@ -25,7 +26,13 @@ export default async function OrderPage({ params, searchParams }: Props) {
   if (!data) {
     return <div className="container-x py-20"><EmptyState title={t.order.notFound} /></div>;
   }
-  const [settings, me] = await Promise.all([getSettings(), getCustomer()]);
+  const delivered = data.order.status === "delivered";
+  const [settings, me, rated] = await Promise.all([
+    getSettings(), getCustomer(),
+    delivered ? q<{ product_id: string; rating: number }>(`select product_id, rating from product_reviews where order_id = $1`, [id]) : Promise.resolve([]),
+  ]);
+  // each product once (an order can hold the same product in several options)
+  const rateable = [...new Map(data.items.filter((i) => i.product_id).map((i) => [i.product_id!, { product_id: i.product_id!, name: i.name, image_url: i.image_url }])).values()];
   const pm = settings.paymentMethods.find((m) => m.id === data!.order.payment_method);
   const instructions = pm ? pick(locale, pm.instructions_en, pm.instructions_ar) : "";
 
@@ -41,6 +48,9 @@ export default async function OrderPage({ params, searchParams }: Props) {
         ) : <p className="text-sm text-muted">{t.order.trackHint}</p>}
       </div>
       <OrderDetail data={data} t={t} locale={locale} paymentLabel={pm ? pick(locale, pm.label_en, pm.label_ar) : data.order.payment_method} />
+      {delivered && (
+        <RateOrder orderId={id} token={token!} items={rateable} rated={Object.fromEntries(rated.map((r) => [r.product_id, r.rating]))} />
+      )}
     </div>
   );
 }

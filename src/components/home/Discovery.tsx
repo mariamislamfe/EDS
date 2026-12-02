@@ -34,7 +34,7 @@ export function Discovery({ tabs }: { tabs: DiscoveryTab[] }) {
         <div>
           <p className="eyebrow mb-3">The catalogue</p>
           <h2 id="disc-title" className="display text-[clamp(1.9rem,3.6vw,3rem)] leading-[0.95]">
-            Discover <span className="font-serif font-normal italic text-teal-strong">what&apos;s on the tray.</span>
+            Discover <span className="accent text-teal-strong">what&apos;s on the tray.</span>
           </h2>
         </div>
         <div ref={bar} role="tablist" aria-label="Product collections" className="relative flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-white p-1">

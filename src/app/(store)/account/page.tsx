@@ -5,6 +5,7 @@ import { ArrowUpRight, Package } from "lucide-react";
 import { q } from "@/lib/db";
 import { getGovernorates } from "@/lib/catalog";
 import { getCustomer } from "@/lib/customer/auth";
+import { googleConfigured } from "@/lib/google";
 import { getI18n } from "@/lib/i18n/server";
 import { formatDate, formatPrice } from "@/lib/i18n";
 import type { OrderStatus } from "@/lib/types";
@@ -25,8 +26,8 @@ const TONE: Record<OrderStatus, string> = {
   delivered: "bg-success/10 text-success", cancelled: "bg-danger/10 text-danger", refunded: "bg-cloud text-muted",
 };
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const [{ t, locale }, me, { next }] = await Promise.all([getI18n(), getCustomer(), searchParams]);
+export default async function AccountPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
+  const [{ t, locale }, me, { next, error }] = await Promise.all([getI18n(), getCustomer(), searchParams]);
   const safeNext = next && /^\/[a-z0-9/_-]*$/i.test(next) ? next : null;
 
   if (!me) {
@@ -35,16 +36,16 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <div className="max-w-xl">
           <p className="eyebrow mb-4">My account</p>
           <h1 className="display text-[clamp(2.4rem,6vw,4.4rem)] leading-[0.95]">
-            Every order, <span className="font-serif font-normal italic text-teal-strong">in one place.</span>
+            Every order, <span className="accent text-teal-strong">in one place.</span>
           </h1>
           <p className="mt-5 text-lg leading-relaxed text-muted">
-            Sign in with your mobile number to see your order history, follow each order&apos;s status and check out faster next time.
+            Sign in to see your order history, follow each order&apos;s status and check out faster next time.
           </p>
           <p className="mt-6 text-sm text-muted">
             Ordered without an account? <Link href="/track" className="text-teal-strong underline underline-offset-4">Track it with your order number</Link>.
           </p>
         </div>
-        <AuthPanel next={safeNext} />
+        <AuthPanel next={safeNext} google={googleConfigured} error={error ?? null} />
       </div>
     );
   }
@@ -65,9 +66,12 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <div>
           <p className="eyebrow mb-3">My account</p>
           <h1 className="display text-[clamp(2.2rem,5vw,3.8rem)] leading-[0.95]">
-            Hello, <span className="font-serif font-normal italic text-teal-strong">{me.name.split(" ")[0]}.</span>
+            Hello, <span className="accent text-teal-strong">{me.name.split(" ")[0]}.</span>
           </h1>
-          <p className="mt-3 text-muted" dir="ltr">{me.phone}</p>
+          <p className="mt-3 flex items-center gap-2 text-muted" dir="ltr">
+            {me.avatar_url && <Image src={me.avatar_url} alt="" width={28} height={28} className="rounded-full" unoptimized />}
+            {me.email ?? me.phone}
+          </p>
         </div>
         <div className="flex items-center gap-8">
           <dl className="flex gap-8 font-mono text-xs uppercase tracking-[0.12em] text-muted">
@@ -116,7 +120,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
         <div className="flex flex-col gap-6">
           <ProfilePanel customer={{ name: me.name, email: me.email ?? "", governorate_id: me.governorate_id ?? "", city: me.city ?? "", address: me.address ?? "" }}
             governorates={governorates.map((g) => ({ id: g.id, name: g.name_en }))} />
-          <PasswordPanel />
+          {me.has_password && <PasswordPanel />}
         </div>
       </div>
     </div>

@@ -42,17 +42,17 @@ export function WorldLink({ world, href, className, children, ...rest }: {
 const COPY: Record<World, { kicker: string; title: React.ReactNode; caption: string }> = {
   students: {
     kicker: "Entering — Journey 01",
-    title: <>Students<span className="font-serif font-normal italic text-teal-strong">.</span></>,
+    title: <>Students<span className="accent text-teal-strong">.</span></>,
     caption: "Your year · your subjects · your kit",
   },
   dentists: {
     kicker: "Entering — Journey 02",
-    title: <><span className="font-serif font-normal italic text-teal">D</span>entists</>,
+    title: <><span className="accent text-teal">D</span>entists</>,
     caption: "Clinical grade · by specialty",
   },
   clinic: {
     kicker: "Entering — Clinic setup",
-    title: <>Your <span className="font-serif font-normal italic text-teal">clinic.</span></>,
+    title: <>Your <span className="accent text-teal">clinic.</span></>,
     caption: "From the first chair to the last bur",
   },
 };

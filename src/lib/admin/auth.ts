@@ -5,11 +5,16 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { one, q } from "@/lib/db";
+import { googleConfigured } from "@/lib/google";
 
 /**
- * Dashboard access is a single password (no user accounts).
- * - The default password is 123456 until it is changed in Store settings.
- * - The hash and the cookie-signing secret live in settings key "private_admin_auth"
+ * Dashboard access.
+ * - Sign in with Google: only the Google accounts on the team list (Store settings → Team access,
+ *   plus any in the ADMIN_EMAILS env variable) get in. Removing an email signs that person out.
+ * - The dashboard password (default 123456) is only a bootstrap: it works until Google sign-in is
+ *   set up (GOOGLE_CLIENT_ID/SECRET) and at least one team email exists, then it is switched off
+ *   and password sessions stop working.
+ * - The hash, the team list and the cookie-signing secret live in settings key "private_admin_auth"
  *   ("private_%" keys are never read by the storefront).
  * - Changing the password rotates the secret, which signs out every other device.
  */
@@ -20,7 +25,9 @@ const SESSION_DAYS = 30;
 
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
-type AuthRow = { hash: string | null; secret: string };
+type AuthRow = { hash: string | null; secret: string; emails?: string[] };
+
+const envEmails = () => (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
 async function loadAuth(): Promise<AuthRow> {
   const row = await one<{ value: AuthRow }>(`select value from settings where key = $1`, [KEY]);
@@ -45,29 +52,79 @@ async function checkPassword(pw: string, auth: AuthRow) {
   return safeEqual(await scrypt(pw, Buffer.from(saltHex, "hex"), 64), Buffer.from(hashHex, "hex"));
 }
 
-const sign = (secret: string, exp: number) => createHmac("sha256", secret).update(`admin:${exp}`).digest("hex");
+/** Everyone allowed into the dashboard with Google: the env list plus the dashboard's team list. */
+function teamEmails(auth: AuthRow) {
+  return [...new Set([...envEmails(), ...(auth.emails ?? [])])];
+}
 
-async function issueCookie(secret: string) {
+/** The password works only until Google sign-in is set up with at least one team member. */
+const passwordAllowed = (auth: AuthRow) => !googleConfigured || teamEmails(auth).length === 0;
+
+// cookie: "<exp>.<mac>" for a password session, "<email-b64url>.<exp>.<mac>" for a Google session
+const sign = (secret: string, exp: number, email = "") =>
+  createHmac("sha256", secret).update(email ? `admin:${email}:${exp}` : `admin:${exp}`).digest("hex");
+
+async function issueCookie(secret: string, email = "") {
   const exp = Date.now() + SESSION_DAYS * 86400_000;
-  (await cookies()).set(COOKIE, `${exp}.${sign(secret, exp)}`, {
+  const value = email ? `${Buffer.from(email).toString("base64url")}.${exp}.${sign(secret, exp, email)}` : `${exp}.${sign(secret, exp)}`;
+  (await cookies()).set(COOKIE, value, {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires: new Date(exp),
   });
 }
 
-/** True when the request carries a valid dashboard session. Cached per request. */
-export const isAdmin = cache(async (): Promise<boolean> => {
+export type AdminSession = { via: "google"; email: string } | { via: "password" };
+
+/** The current dashboard session, or null. Cached per request. */
+export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   const raw = (await cookies()).get(COOKIE)?.value;
-  if (!raw) return false;
-  const [expStr, mac] = raw.split(".");
+  if (!raw) return null;
+  const parts = raw.split(".");
+  const [emailB64, expStr, mac] = parts.length === 3 ? parts : ["", ...parts];
   const exp = Number(expStr);
-  if (!exp || exp < Date.now() || !mac) return false;
+  if (!exp || exp < Date.now() || !mac) return null;
   try {
-    const { secret } = await loadAuth();
-    return safeEqual(Buffer.from(mac, "hex"), Buffer.from(sign(secret, exp), "hex"));
+    const auth = await loadAuth();
+    const email = emailB64 ? Buffer.from(emailB64, "base64url").toString() : "";
+    if (!safeEqual(Buffer.from(mac, "hex"), Buffer.from(sign(auth.secret, exp, email), "hex"))) return null;
+    if (email) return teamEmails(auth).includes(email) ? { via: "google", email } : null;
+    return passwordAllowed(auth) ? { via: "password" } : null;
   } catch {
-    return false;
+    return null;
   }
 });
+
+/** True when the request carries a valid dashboard session. */
+export const isAdmin = async () => (await getAdminSession()) !== null;
+
+/** What the sign-in screen should offer. */
+export async function adminSignInOptions() {
+  const auth = await loadAuth();
+  return { google: googleConfigured, password: passwordAllowed(auth), teamSize: teamEmails(auth).length };
+}
+
+/** Called after Google confirmed the email. */
+export async function signInAdminWithGoogle(email: string): Promise<boolean> {
+  const auth = await loadAuth();
+  if (!teamEmails(auth).includes(email.toLowerCase())) return false;
+  await issueCookie(auth.secret, email.toLowerCase());
+  return true;
+}
+
+export async function getTeam() {
+  await requireStaff();
+  const auth = await loadAuth();
+  return { fromEnv: envEmails(), emails: auth.emails ?? [], google: googleConfigured };
+}
+
+export async function setTeamEmails(emails: string[]) {
+  await requireStaff();
+  const session = await getAdminSession();
+  const clean = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  // never let a Google user remove themselves (they would be locked out mid-session)
+  if (session?.via === "google" && !envEmails().includes(session.email) && !clean.includes(session.email)) clean.push(session.email);
+  await q(`update settings set value = jsonb_set(value, '{emails}', $2::jsonb), updated_at = now() where key = $1`, [KEY, JSON.stringify(clean)]);
+  return clean;
+}
 
 /** For pages: send to the dashboard password screen when not signed in. */
 export async function requireStaffPage() {
@@ -98,6 +155,7 @@ export async function signInWithPassword(pw: string): Promise<"ok" | "invalid" |
   const a = attempts.get(ip);
   if (a && a.until > Date.now() && a.n >= MAX_ATTEMPTS) return "locked";
   const auth = await loadAuth();
+  if (!passwordAllowed(auth)) return "invalid";
   if (!(await checkPassword(pw, auth))) {
     const cur = a && a.until > Date.now() ? a : { n: 0, until: Date.now() + WINDOW_MS };
     attempts.set(ip, { n: cur.n + 1, until: cur.until });
@@ -116,9 +174,10 @@ export async function changeAdminPassword(current: string, next: string): Promis
   await requireStaff();
   const auth = await loadAuth();
   if (!(await checkPassword(current, auth))) return "wrong_current";
-  const fresh: AuthRow = { hash: await hashPassword(next), secret: randomBytes(32).toString("hex") };
+  const fresh: AuthRow = { ...auth, hash: await hashPassword(next), secret: randomBytes(32).toString("hex") };
   await q(`insert into settings (key, value, updated_at) values ($1, $2::jsonb, now())
            on conflict (key) do update set value = excluded.value, updated_at = now()`, [KEY, JSON.stringify(fresh)]);
-  await issueCookie(fresh.secret); // keep this device signed in; others are signed out
+  const session = await getAdminSession();
+  await issueCookie(fresh.secret, session?.via === "google" ? session.email : ""); // keep this device signed in; others are signed out
   return "ok";
 }

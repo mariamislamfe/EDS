@@ -55,19 +55,25 @@ export function CardActions({ product: p, variant }: { product: CatalogProduct; 
   }
 
   if (!p.in_stock) {
-    return <Link href={href} prefetch={false} className="btn btn-ghost btn-sm flex-1">{t.common.viewDetails}</Link>;
+    return <Link href={href} prefetch={false} className={fit + " btn-ghost"}><span className="truncate">{t.common.viewDetails}</span></Link>;
   }
   if (p.has_variants) {
     return (
-      <button type="button" onClick={() => openQuickView(p.slug)} className="btn btn-primary btn-sm flex-1">
-        {t.common.selectOptions}
+      <button type="button" onClick={() => openQuickView(p.slug)} className={fit + " btn-primary"} aria-label={t.common.selectOptions}>
+        <SlidersHorizontal className="size-4 shrink-0 @[11.5rem]:hidden" />
+        <span aria-hidden className="hidden truncate @[11.5rem]:inline">{t.common.selectOptions}</span>
       </button>
     );
   }
   return (
-    <button type="button" onClick={add} className="btn btn-primary btn-sm flex-1">
-      {done ? <Check className="size-4" /> : <Plus className="size-4" />}
-      {done ? t.common.added : t.common.addToCart}
+    <button type="button" onClick={add} className={fit + " btn-primary"} aria-label={done ? t.common.added : t.common.addToCart}>
+      {done ? <Check className="size-4 shrink-0" /> : <Plus className="size-4 shrink-0" />}
+      {/* the words only when the row is wide enough; the icon says it on narrow cards */}
+      <span aria-hidden className="hidden truncate @[11.5rem]:inline">{done ? t.common.added : t.common.addToCart}</span>
     </button>
   );
 }
+
+// the card's main button shares the row with the quick-view eye: it gives up width
+// (and shortens its label) on narrow cards, so the eye always stays whole
+const fit = "btn btn-sm min-w-0 flex-1 !gap-1.5 !px-3";

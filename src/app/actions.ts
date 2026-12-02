@@ -4,7 +4,7 @@ import { z } from "zod";
 import { one } from "@/lib/db";
 import { getProduct, getProductsByIds, searchSuggestions } from "@/lib/catalog";
 import { LOCALE_COOKIE, isLocale } from "@/lib/i18n";
-import { getCustomer, hashPassword, phoneKey, startSession } from "@/lib/customer/auth";
+import { getCustomer } from "@/lib/customer/auth";
 
 const cartItem = z.object({
   type: z.enum(["product", "bundle"]),
@@ -69,8 +69,6 @@ const checkoutSchema = z.object({
     address: z.string().trim().min(5).max(500),
     notes: z.string().trim().max(1000).optional(),
   }),
-  /** guest checkout can create an account with this password, so the order shows up in "My account" */
-  create_account_password: z.string().min(6).max(100).nullish(),
 });
 
 const KNOWN_ERRORS = ["invalid_name", "invalid_phone", "invalid_city", "invalid_address", "invalid_email", "invalid_governorate",
@@ -92,37 +90,25 @@ export async function placeOrder(input: unknown): Promise<{ ok: true; id: string
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = String(issue.path[issue.path.length - 1] ?? "");
-    const map: Record<string, string> = { create_account_password: "invalid_password", name: "invalid_name", phone: "invalid_phone", city: "invalid_city", address: "invalid_address",
+    const map: Record<string, string> = { name: "invalid_name", phone: "invalid_phone", city: "invalid_city", address: "invalid_address",
       email: "invalid_email", governorate_id: "invalid_governorate", payment_method: "invalid_payment_method", items: "empty_cart" };
     return { ok: false, error: map[field] ?? "generic", field };
   }
   const h = await headers();
   const ip = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim();
   if (tooManyOrders(ip)) return { ok: false, error: "rate_limited" };
-  const { create_account_password: newPassword, ...order } = parsed.data;
+  const order = parsed.data;
   const me = await getCustomer();
-  if (!me && newPassword) {
-    const taken = await one(`select 1 from customers where phone_key = $1`, [phoneKey(order.customer.phone)]);
-    if (taken) return { ok: false, error: "account_exists", field: "phone" };
-  }
   try {
     const row = await one<{ o: { id: string; access_token: string; order_number: string } }>(
       `select public.place_order($1::jsonb, null) as o`, [JSON.stringify(order)]);
     const r = row!.o;
-    let customerId = me?.id ?? null;
-    if (!me && newPassword) {
-      const c = order.customer;
-      const created = await one<{ id: string; session_version: number }>(
-        `insert into customers (name, phone, phone_key, email, password_hash, governorate_id, city, address)
-         values ($1, $2, $3, nullif($4, ''), $5, $6, $7, $8) on conflict (phone_key) do nothing returning id, session_version`,
-        [c.name, c.phone, phoneKey(c.phone), c.email ?? "", await hashPassword(newPassword), c.governorate_id, c.city, c.address]);
-      if (created) { customerId = created.id; await startSession(created.id, created.session_version); }
-    }
+    const customerId = me?.id ?? null;
     if (customerId) {
       await one(`update orders set customer_id = $1 where id = $2`, [customerId, r.id]);
-      // remember the latest delivery details on the account
-      await one(`update customers set governorate_id = coalesce(governorate_id, $2), city = coalesce(city, $3), address = coalesce(address, $4) where id = $1`,
-        [customerId, order.customer.governorate_id, order.customer.city, order.customer.address]);
+      // remember the delivery details on the account (a Google account gets its mobile number here)
+      await one(`update customers set phone = coalesce(phone, $5), governorate_id = coalesce(governorate_id, $2), city = coalesce(city, $3), address = coalesce(address, $4) where id = $1`,
+        [customerId, order.customer.governorate_id, order.customer.city, order.customer.address, order.customer.phone]);
     }
     return { ok: true, id: r.id, token: r.access_token, number: r.order_number, account: Boolean(customerId) };
   } catch (e) {

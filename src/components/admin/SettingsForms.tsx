@@ -2,8 +2,9 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { saveSetting } from "@/lib/admin/catalog-actions";
-import { updateAdminPassword } from "@/lib/admin/session-actions";
+import { saveTeam, updateAdminPassword } from "@/lib/admin/session-actions";
 import type { PaymentMethod, StoreSettings } from "@/lib/types";
+import type { DentistsPageSettings } from "@/lib/catalog";
 import { Card, Field, ImageInput, Toggle, useToast } from "./ui";
 
 function useSaver(key: string) {
@@ -30,8 +31,8 @@ export function HeroForm({ value }: { value: { title_en?: string; title_ar?: str
         <Field label="Headline (Arabic)"><input className="field" dir="rtl" value={v.title_ar} onChange={(e) => setV({ ...v, title_ar: e.target.value })} /></Field>
         <Field label="Supporting text (English)"><textarea className="field min-h-20" value={v.subtitle_en} onChange={(e) => setV({ ...v, subtitle_en: e.target.value })} /></Field>
         <Field label="Supporting text (Arabic)"><textarea className="field min-h-20" dir="rtl" value={v.subtitle_ar} onChange={(e) => setV({ ...v, subtitle_ar: e.target.value })} /></Field>
-        <Field label="“Students” card photo" help="Landscape (4:3), light background. Empty = the built-in photo."><ImageInput value={v.student_image} onChange={(x) => setV({ ...v, student_image: x })} folder="content" /></Field>
-        <Field label="“Dentists” card photo" help="Landscape (4:3), light background. Empty = the built-in photo."><ImageInput value={v.dentist_image} onChange={(x) => setV({ ...v, dentist_image: x })} folder="content" /></Field>
+        <Field label="“Students” photo" help="Background of the Students card on the homepage and of the Students page. Landscape, light background. Empty = the built-in photo."><ImageInput value={v.student_image} onChange={(x) => setV({ ...v, student_image: x })} folder="content" /></Field>
+        <Field label="“Dentists” photo" help="Background of the Dentists card on the homepage and of the Dentists page. Landscape. Empty = the built-in photo."><ImageInput value={v.dentist_image} onChange={(x) => setV({ ...v, dentist_image: x })} folder="content" /></Field>
         <Field label="“Setting up a clinic?” strip photo" help="Landscape (4:3). Empty = the built-in photo."><ImageInput value={v.clinic_image} onChange={(x) => setV({ ...v, clinic_image: x })} folder="content" /></Field>
         <Field label="Happy clients" help="Shown under the hero as “5,000+ happy clients”. Leave empty to hide.">
           <input className="field" type="number" min={0} inputMode="numeric" value={v.happy_clients ?? ""} onChange={(e) => setV({ ...v, happy_clients: e.target.value === "" ? null : Number(e.target.value) })} />
@@ -39,7 +40,7 @@ export function HeroForm({ value }: { value: { title_en?: string; title_ar?: str
         <Field label="Average rating (1–5)" help="Shown as stars next to the clients count, e.g. 4.9. Leave empty to hide.">
           <input className="field" type="number" min={1} max={5} step={0.1} inputMode="decimal" value={v.rating ?? ""} onChange={(e) => setV({ ...v, rating: e.target.value === "" ? null : Number(e.target.value) })} />
         </Field>
-        <p className="text-xs text-muted sm:col-span-2">The storefront is English-only: the English headline and text are shown. The last word of the headline is set in the italic accent (e.g. “Precision Starts <em>Here.</em>”). The photos behind it rotate — add them under Banners → “Homepage hero slideshow”. The Students / Dentists / clinic photos appear in the “Choose your world” section under the hero.</p>
+        <p className="text-xs text-muted sm:col-span-2">The storefront is English-only: the English headline and text are shown. The last word of the headline is highlighted in teal (e.g. “Precision Starts <strong>Here.</strong>”). The photos behind it rotate — add them under Banners → “Homepage hero slideshow”. The Students / Dentists / clinic photos appear in the “Choose your world” section under the hero.</p>
         <SaveBtn pending={pending} />
       </form>
     </Card>
@@ -207,6 +208,92 @@ export function PasswordForm() {
         {input("current", "Current password", "The default is 123456")}
         {input("next", "New password", "At least 6 characters")}
         {input("confirm", "Repeat new password")}
+        <SaveBtn pending={pending} />
+      </form>
+    </Card>
+  );
+}
+
+export function TeamForm({ emails, fromEnv, google, me }: { emails: string[]; fromEnv: string[]; google: boolean; me: string | null }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [list, setList] = useState(emails);
+  const [draft, setDraft] = useState("");
+  const [pending, start] = useTransition();
+  const save = (next: string[]) => start(async () => {
+    const r = await saveTeam(next);
+    if (r.ok) { setList(r.emails); toast("Team saved"); router.refresh(); } else toast(r.error, "error");
+  });
+  const add = (e: React.FormEvent) => {
+    e.preventDefault();
+    const v = draft.trim().toLowerCase();
+    if (!v || list.includes(v) || fromEnv.includes(v)) { setDraft(""); return; }
+    setDraft("");
+    save([...list, v]);
+  };
+  return (
+    <Card title="Team access (Sign in with Google)">
+      <p className="mb-4 text-sm text-muted">
+        Only these Google accounts can open the dashboard. Removing an email signs that person out straight away.
+        {google ? " Once at least one email is here, the dashboard password is switched off." : (
+          <> <strong className="text-warn">Google sign-in isn&apos;t connected yet</strong> — add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET on the server (see README), until then the password below is used.</>
+        )}
+      </p>
+      <ul className="mb-4 divide-y divide-line rounded-xl border border-line">
+        {fromEnv.map((e) => (
+          <li key={e} className="flex min-h-12 items-center justify-between gap-3 px-4 text-sm">
+            <span className="truncate" dir="ltr">{e}</span><span className="text-xs text-muted">Owner (set on the server)</span>
+          </li>
+        ))}
+        {list.map((e) => (
+          <li key={e} className="flex min-h-12 items-center justify-between gap-3 px-4 text-sm">
+            <span className="truncate" dir="ltr">{e}{e === me && <span className="ms-2 text-xs text-muted">(you)</span>}</span>
+            {e !== me && (
+              <button type="button" disabled={pending} onClick={() => save(list.filter((x) => x !== e))}
+                className="min-h-11 px-2 text-sm text-danger hover:underline">Remove</button>
+            )}
+          </li>
+        ))}
+        {!fromEnv.length && !list.length && <li className="px-4 py-3 text-sm text-muted">No one yet — add your own Gmail first.</li>}
+      </ul>
+      <form onSubmit={add} className="flex flex-wrap gap-2">
+        <input className="field max-w-sm flex-1" type="email" dir="ltr" placeholder="name@gmail.com" aria-label="Google email to add"
+          value={draft} onChange={(e) => setDraft(e.target.value)} required />
+        <button className="btn btn-primary btn-sm" disabled={pending}>{pending ? "Saving…" : "Add"}</button>
+      </form>
+    </Card>
+  );
+}
+
+export function DentistsPageForm({ value }: { value: DentistsPageSettings }) {
+  const [v, setV] = useState(value);
+  const { pending, save } = useSaver("dentists_page");
+  const text = (k: keyof DentistsPageSettings, label: string, rtl = false, area = false) => (
+    <Field label={label}>
+      {area
+        ? <textarea className="field min-h-20" dir={rtl ? "rtl" : undefined} value={String(v[k] ?? "")} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+        : <input className="field" dir={rtl ? "rtl" : undefined} value={String(v[k] ?? "")} onChange={(e) => setV({ ...v, [k]: e.target.value })} />}
+    </Field>
+  );
+  return (
+    <Card title="Dentists page — layout & “Equip the whole clinic” banner">
+      <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save(v); }}>
+        <div className="sm:col-span-2 grid gap-3">
+          <Toggle checked={v.collapse_categories} onChange={(x) => setV({ ...v, collapse_categories: x })}
+            label="Fold categories" help="On: each category shows as one row and opens its products when tapped (a short page). Off: every category shows its products at once." />
+          <Toggle checked={v.clinic_enabled} onChange={(x) => setV({ ...v, clinic_enabled: x })}
+            label="Show the clinic banner" help="The big banner at the top of the Dentists page that opens Clinic setup." />
+        </div>
+        {text("clinic_eyebrow_en", "Small line above (English)")}
+        {text("clinic_eyebrow_ar", "Small line above (Arabic)", true)}
+        {text("clinic_title_en", "Headline (English)")}
+        {text("clinic_title_ar", "Headline (Arabic)", true)}
+        {text("clinic_text_en", "Text (English)", false, true)}
+        {text("clinic_text_ar", "Text (Arabic)", true, true)}
+        <Field label="Banner photo" help="Landscape. Empty = the “Setting up a clinic?” photo from Website content.">
+          <ImageInput value={v.clinic_image} onChange={(x) => setV({ ...v, clinic_image: x })} folder="content" />
+        </Field>
+        <p className="self-end text-xs text-muted">The last word of the headline is highlighted in teal.</p>
         <SaveBtn pending={pending} />
       </form>
     </Card>

@@ -165,6 +165,21 @@ export const getYearChecklist = cached("checklist", async (yearId: string) =>
       where c.year_id = $1 order by c.sort_order`, [yearId]));
 
 // ---------------- content & settings ----------------
+export type DentistsPageSettings = {
+  clinic_enabled: boolean; clinic_eyebrow_en: string; clinic_eyebrow_ar: string; clinic_title_en: string; clinic_title_ar: string;
+  clinic_text_en: string; clinic_text_ar: string; clinic_image: string | null; collapse_categories: boolean;
+};
+/** Admin → Students & Dentists pages → Dentists page. Empty texts fall back to these. */
+export const DENTISTS_PAGE_DEFAULTS: DentistsPageSettings = {
+  clinic_enabled: true,
+  clinic_eyebrow_en: "Opening or upgrading a room?", clinic_eyebrow_ar: "بتفتح عيادة أو بتطوّرها؟",
+  clinic_title_en: "Equip the whole clinic.", clinic_title_ar: "جهّز العيادة بالكامل.",
+  clinic_text_en: "Unit, handpieces, radiology, endo and sterilisation — mapped on a real treatment room.",
+  clinic_text_ar: "الوحدة، الهاند بيس، الأشعة، الإندو والتعقيم — على غرفة كشف حقيقية.",
+  clinic_image: null,
+  collapse_categories: true,
+};
+
 export const getSettings = cached("settings", async () => {
   const rows = await q<{ key: string; value: unknown }>(`select key, value from settings where key not like 'private_%'`);
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value])) as Record<string, unknown>;
@@ -176,6 +191,7 @@ export const getSettings = cached("settings", async () => {
     paymentMethods: ((map.payment_methods ?? []) as PaymentMethod[]),
     homeSections: (map.home_sections ?? {}) as Record<string, boolean>,
     metaPixel: (map.meta_pixel ?? { ids: [] }) as { ids: string[] },
+    dentistsPage: { ...DENTISTS_PAGE_DEFAULTS, ...((map.dentists_page ?? {}) as Partial<DentistsPageSettings>) },
     homeHero: (map.home_hero ?? {}) as { title_en?: string; title_ar?: string; subtitle_en?: string; subtitle_ar?: string; student_image?: string | null; dentist_image?: string | null; clinic_image?: string | null; happy_clients?: number | null; rating?: number | null },
   };
 });
@@ -193,3 +209,31 @@ export const getTestimonials = cached("testimonials", async (): Promise<Feedback
 export const getGovernorates = cached("governorates", async () =>
   q<{ id: string; name_en: string; name_ar: string; shipping_fee: number | null }>(
     `select id, name_en, name_ar, shipping_fee from governorates where is_active order by sort_order`));
+
+// ---------------- Students / Dentists page sections (Admin → Page sections) ----------------
+export type ShowcaseSection = { id: string; title_en: string; title_ar: string | null; products: CatalogProduct[] };
+export const getShowcase = cached("showcase", async (world: "students" | "dentists"): Promise<ShowcaseSection[]> => {
+  const sections = await q<{ id: string; title_en: string; title_ar: string | null; product_ids: string[] }>(
+    `select id, title_en, title_ar, product_ids from showcase_sections
+      where world = $1 and is_published and cardinality(product_ids) > 0 order by sort_order, created_at`, [world]);
+  if (!sections.length) return [];
+  const ids = [...new Set(sections.flatMap((s) => s.product_ids))];
+  const rows = await q<CatalogProduct>(`select ${LIST_COLUMNS} from catalog_products where is_published and id = any($1::uuid[])`, [ids]);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return sections
+    .map((s) => ({ id: s.id, title_en: s.title_en, title_ar: s.title_ar, products: s.product_ids.map((id) => byId.get(id)).filter((p): p is CatalogProduct => Boolean(p)) }))
+    .filter((s) => s.products.length > 0);
+});
+
+// ---------------- product feedback (left by customers on delivered orders) ----------------
+export type ProductReview = { id: string; rating: number; body: string | null; author_name: string; created_at: string };
+export const getProductReviews = cached("reviews", async (productId: string) => {
+  const [list, stats] = await Promise.all([
+    q<ProductReview>(
+      `select id, rating, body, author_name, created_at from product_reviews
+        where product_id = $1 and is_published order by created_at desc limit 24`, [productId]),
+    one<{ n: number; avg: number | null }>(
+      `select count(*)::int as n, round(avg(rating)::numeric, 1)::float as avg from product_reviews where product_id = $1 and is_published`, [productId]),
+  ]);
+  return { reviews: list, count: stats?.n ?? 0, average: stats?.avg ?? null };
+});

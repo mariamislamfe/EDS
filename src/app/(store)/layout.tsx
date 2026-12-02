@@ -14,6 +14,7 @@ import { SetupNotice } from "@/components/ui/SetupNotice";
 import { MotionLayer } from "@/components/fx/MotionLayer";
 import { CinematicHost } from "@/components/fx/Cinematic";
 import { AssistantLauncher } from "@/components/assistant/Assistant";
+import { BackToTop } from "@/components/layout/BackToTop";
 import { MetaPixel } from "@/components/analytics/MetaPixel";
 import "@/styles/globals.css";
 
@@ -50,6 +51,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           <RevealObserver />
           <MotionLayer />
           <CinematicHost />
+          <BackToTop />
           {isConfigured && <AssistantLauncher />}
           {pixelIds.length > 0 && (
             <Suspense fallback={null}>

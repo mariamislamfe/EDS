@@ -85,7 +85,7 @@ export function ProductCard({
         </div>
         <div className="hidden grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-[var(--ease-out-soft)] md:grid md:group-hover:grid-rows-[1fr] md:group-focus-within:grid-rows-[1fr]">
           <div className="overflow-hidden">
-            <div className="flex gap-2 pt-2.5">
+            <div className="@container flex gap-2 pt-2.5">
               <CardActions product={p} variant="desktop" />
               <CardActions product={p} variant="quickview" />
             </div>

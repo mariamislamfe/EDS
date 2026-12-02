@@ -8,6 +8,22 @@ import { statusTone } from "@/components/admin/status";
 
 export const metadata = { title: "Overview" };
 
+/** Every part of the storefront and the dashboard page that changes it. */
+const SITE_MAP: { area: string; what: string; href: string; where: string }[] = [
+  { area: "Top announcement bar", what: "The scrolling message above the menu", href: "/admin/content", where: "Homepage & banners" },
+  { area: "Homepage hero", what: "Headline, text, slideshow photos, clients & rating", href: "/admin/content", where: "Homepage & banners" },
+  { area: "Homepage sections", what: "Turn sections on/off, customer feedback, branches map", href: "/admin/content", where: "Homepage & banners" },
+  { area: "Category cards", what: "Names, photos and order of categories", href: "/admin/categories", where: "Categories" },
+  { area: "Students page", what: "Hero banner and your own product sections", href: "/admin/page-sections", where: "Students & Dentists pages" },
+  { area: "Year & subject pages", what: "Years, subjects, essentials per year", href: "/admin/years", where: "Academic years" },
+  { area: "Dentists page", what: "Clinic banner, folded categories, your own sections", href: "/admin/page-sections", where: "Students & Dentists pages" },
+  { area: "Clinic setup", what: "Ready clinic packages and kits", href: "/admin/bundles", where: "Bundles & clinic packages" },
+  { area: "Offers & prices", what: "Discount campaigns, coupon codes, sale prices", href: "/admin/promotions", where: "Offers & coupons" },
+  { area: "Products", what: "Photos, prices, stock, options, where each appears", href: "/admin/products", where: "Products" },
+  { area: "Footer & contact", what: "Phone, WhatsApp, address, hours, social links", href: "/admin/settings", where: "Settings & team" },
+  { area: "Checkout", what: "Payment methods, shipping fees, Meta Pixel, team access", href: "/admin/settings", where: "Settings & team" },
+];
+
 type Overview = {
   orders_total: number; orders_pending: number; revenue_total: number; revenue_30d: number;
   products_total: number; products_published: number; products_unassigned: number; low_stock: number;
@@ -55,6 +71,21 @@ export default async function AdminOverview() {
           <span className="btn btn-ghost btn-sm">Review now</span>
         </Link>
       )}
+
+      <Card title="Change anything on the website" className="mt-6"
+        actions={<Link href="/" target="_blank" className="text-sm text-teal-strong hover:underline">Open the store</Link>}>
+        <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+          {SITE_MAP.map((m) => (
+            <li key={m.area}>
+              <Link href={m.href} className="group flex h-full flex-col rounded-xl border border-line p-3.5 transition-colors hover:border-navy">
+                <span className="font-medium text-navy">{m.area}</span>
+                <span className="mt-0.5 text-sm text-muted">{m.what}</span>
+                <span className="mt-2 text-xs font-medium text-teal-strong group-hover:underline">{m.where} →</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[2fr_1fr]">
         <Card title="Sales — last 30 days">

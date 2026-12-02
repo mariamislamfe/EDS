@@ -25,7 +25,6 @@
 
   --font-display: var(--font-instrument), var(--font-readex), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-instrument), var(--font-readex), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 
   --radius-card: 1.25rem;
@@ -120,6 +119,8 @@
 
   /* editorial type */
   .display { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.045em; color: var(--color-navy-deep); }
+  /* the highlighted word in a headline: same upright sans, in the brand teal (no thin italic) */
+  .accent { font-family: var(--font-display); font-style: normal; font-weight: 700; letter-spacing: -0.045em; }
   .eyebrow { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--color-teal-strong); }
   .on-dark .display, .on-dark h2, .on-dark h3 { color: #fff; }
   .on-dark .eyebrow { color: var(--color-teal); }
@@ -343,8 +344,6 @@
 
 /* ---------- map pins ---------- */
 .pin-pulse { animation: pin-pulse 2.4s ease-out infinite; }
-.map-route { animation: map-route 1.6s linear infinite; }
-@keyframes map-route { to { stroke-dashoffset: -44; } }
 .map-tile { animation: fade .8s ease both; }
 @keyframes pin-pulse { from { transform: scale(.6); opacity: .7; } to { transform: scale(2.6); opacity: 0; } }
 

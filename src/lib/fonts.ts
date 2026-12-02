@@ -1,18 +1,10 @@
-import { Instrument_Sans, Instrument_Serif, JetBrains_Mono, Readex_Pro } from "next/font/google";
+import { Instrument_Sans, JetBrains_Mono, Readex_Pro } from "next/font/google";
 
 export const instrument = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-instrument",
   display: "swap",
   weight: ["400", "500", "600", "700"],
-});
-
-export const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  variable: "--font-instrument-serif",
-  display: "swap",
-  weight: "400",
-  style: ["normal", "italic"],
 });
 
 export const jetbrains = JetBrains_Mono({
@@ -32,4 +24,4 @@ export const readex = Readex_Pro({
   weight: ["400", "500", "600"],
 });
 
-export const fontVariables = `${instrument.variable} ${instrumentSerif.variable} ${jetbrains.variable} ${readex.variable}`;
+export const fontVariables = `${instrument.variable} ${jetbrains.variable} ${readex.variable}`;

@@ -4,7 +4,7 @@ Bilingual (Arabic RTL / English) dental-supplies store with two shopping journey
 
 Stack: Next.js 16 (App Router, server components) · TypeScript · Tailwind CSS 4 · Motion · Neon (Postgres, Object Storage).
 
-**Customer accounts** (mobile number + password): at checkout a guest can tick “Create an account” and choose a password; signed-in customers see every order and its status at `/account`. Guests can still order without an account and look an order up at `/track` with the order number + mobile. Forgotten passwords are reset by the store (no SMS provider is connected).
+**Customer accounts** (Sign in with Google): customers tap “Continue with Google” on `/account` or at checkout; signed-in customers see every order and its status at `/account`. Their mobile number is saved from their first order. Accounts made earlier with mobile number + password still sign in (folded under the Google button). Guests can still order without an account and look an order up at `/track` with the order number + mobile. Forgotten passwords are reset by the store (no SMS provider is connected).
 
 ---
 
@@ -18,7 +18,10 @@ Stack: Next.js 16 (App Router, server components) · TypeScript · Tailwind CSS 
    npm run db:migrate
    npm run import:products -- data/products.csv            # add --mirror-images once storage is set up
    ```
-4. **Dashboard** — `npm run dev`, open `/admin` and enter the password **123456**. Change it right away in **Store settings → Dashboard password** (changing it signs out every other device). Forgot it? `npm run reset-admin-password` sets it back to 123456.
+4. **Dashboard** — `npm run dev`, open `/admin` and enter the password **123456**. Then switch to Google sign-in:
+   1. Google Cloud Console → APIs & Services → **Credentials** → *Create credentials* → **OAuth client ID** → *Web application*. Authorised redirect URIs: `https://<your-domain>/api/auth/google/callback` and `http://localhost:3000/api/auth/google/callback`. (First time: fill the *OAuth consent screen* with the store name and publish it.)
+   2. Put the ID and secret in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (on Vercel too), and the owner's Gmail in `ADMIN_EMAILS`.
+   3. Add the rest of the team in **Settings & team → Team access**. Once Google is set up and the team list isn't empty, the password stops working and only those Google accounts can open the dashboard. The same Google client is used for customer accounts.
 5. **Image uploads (optional, recommended)** — Project → **Object storage** → create bucket `media` with access **public_read**, create a credential (storage:read + storage:write), and fill the `AWS_*` variables. Then re-run the import with `--update --mirror-images` so product photos no longer depend on the old store's CDN.
 
 Deploy on Vercel: add the same variables (`DATABASE_URL`, `AWS_*`, `NEON_STORAGE_BUCKET`, `NEXT_PUBLIC_SITE_URL`).

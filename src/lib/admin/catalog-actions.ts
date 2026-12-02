@@ -331,6 +331,14 @@ const settingSchemas = {
     happy_clients: z.coerce.number().int().min(0).max(10_000_000).nullish().catch(null),
     rating: z.coerce.number().min(1).max(5).nullish().catch(null),
   }),
+  dentists_page: z.object({
+    clinic_enabled: z.boolean(),
+    clinic_eyebrow_en: z.string().trim().max(120), clinic_eyebrow_ar: z.string().trim().max(120),
+    clinic_title_en: z.string().trim().max(120), clinic_title_ar: z.string().trim().max(120),
+    clinic_text_en: z.string().trim().max(400), clinic_text_ar: z.string().trim().max(400),
+    clinic_image: z.string().url().nullish().or(z.literal("")).transform((v) => v || null),
+    collapse_categories: z.boolean(),
+  }),
 } as const;
 
 

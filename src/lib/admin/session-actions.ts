@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { changeAdminPassword, signInWithPassword, signOutAdmin } from "./auth";
+import { changeAdminPassword, setTeamEmails, signInWithPassword, signOutAdmin } from "./auth";
 
 export type LoginState = { error?: string } | undefined;
 
@@ -30,6 +30,19 @@ export async function updateAdminPassword(input: { current: string; next: string
     const r = await changeAdminPassword(p.data.current, p.data.next);
     if (r === "wrong_current") return { ok: false, error: "The current password is wrong." };
     return { ok: true };
+  } catch {
+    return { ok: false, error: "Your session expired. Sign in again." };
+  }
+}
+
+const email = z.string().trim().toLowerCase().email().max(160);
+
+/** Store settings → Team access: the Google accounts that may open the dashboard. */
+export async function saveTeam(emails: string[]): Promise<{ ok: true; emails: string[] } | { ok: false; error: string }> {
+  const p = z.array(email).max(30).safeParse(emails);
+  if (!p.success) return { ok: false, error: "Check the email addresses — one of them isn't valid." };
+  try {
+    return { ok: true, emails: await setTeamEmails(p.data) };
   } catch {
     return { ok: false, error: "Your session expired. Sign in again." };
   }

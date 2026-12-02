@@ -1,63 +1,76 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { changeCustomerPassword, loginCustomer, registerCustomer, updateCustomerProfile } from "@/app/account-actions";
+import { changeCustomerPassword, loginCustomer, updateCustomerProfile } from "@/app/account-actions";
 import { cn } from "@/lib/utils";
+import { GoogleButton } from "./GoogleButton";
 
-export function AuthPanel({ next }: { next: string | null }) {
+const GOOGLE_ERRORS: Record<string, string> = {
+  google_cancelled: "Google sign-in was cancelled.",
+  google_expired: "That sign-in link expired — please try again.",
+  google_failed: "Google sign-in didn't work. Please try again.",
+  google_off: "Google sign-in isn't switched on yet.",
+};
+
+/**
+ * Sign-in: Google for everyone; the mobile number + password form stays (folded away)
+ * for accounts made before Google sign-in, so nobody loses their order history.
+ */
+export function AuthPanel({ next, google, error }: { next: string | null; google: boolean; error?: string | null }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [v, setV] = useState({ name: "", phone: "", password: "" });
-  const [error, setError] = useState<string | null>(null);
+  const [v, setV] = useState({ phone: "", password: "" });
+  const [formError, setFormError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
+    setFormError(null);
     start(async () => {
-      const r = mode === "login" ? await loginCustomer({ phone: v.phone, password: v.password }) : await registerCustomer(v);
-      if (!r.ok) { setError(r.error); return; }
+      const r = await loginCustomer({ phone: v.phone, password: v.password });
+      if (!r.ok) { setFormError(r.error); return; }
       if (next) router.push(next); else router.refresh();
     });
   };
 
+  const form = (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <div>
+        <label className="label" htmlFor="a-phone">Mobile number</label>
+        <input id="a-phone" className="field" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" value={v.phone} onChange={set("phone")} required />
+      </div>
+      <div>
+        <label className="label" htmlFor="a-pw">Password</label>
+        <input id="a-pw" className="field" type="password" dir="ltr" autoComplete="current-password" value={v.password} onChange={set("password")} required />
+      </div>
+      {formError && <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">{formError}</p>}
+      <button className="btn btn-primary w-full" disabled={pending}>{pending ? "Please wait…" : "Sign in"}</button>
+      <p className="text-center text-xs text-muted">Forgot your password? Message us on WhatsApp and we&apos;ll reset it.</p>
+    </form>
+  );
+
   return (
     <div className="rounded-[2rem] border border-line bg-white p-6 shadow-[0_40px_80px_-50px_rgb(2_42_82/0.45)] sm:p-8">
-      <div className="relative mb-7 grid grid-cols-2 rounded-full bg-cloud p-1 text-sm font-medium">
-        <span aria-hidden className={cn("absolute inset-y-1 w-[calc(50%-0.25rem)] rounded-full bg-white shadow transition-transform duration-500 ease-[var(--ease-out-soft)]",
-          mode === "register" ? "translate-x-[calc(100%)] rtl:-translate-x-full" : "translate-x-0")} style={{ insetInlineStart: "0.25rem" }} />
-        {(["login", "register"] as const).map((m) => (
-          <button key={m} type="button" onClick={() => { setMode(m); setError(null); }}
-            className={cn("relative z-10 h-10 rounded-full transition-colors", mode === m ? "text-navy-deep" : "text-muted")} aria-pressed={mode === m}>
-            {m === "login" ? "Sign in" : "Create account"}
-          </button>
-        ))}
-      </div>
-      <form onSubmit={submit} className="flex flex-col gap-4">
+      {google ? (
         <>
-          {mode === "register" && (
-            <div data-enter className="overflow-hidden">
-              <label className="label" htmlFor="a-name">Full name</label>
-              <input id="a-name" className="field" autoComplete="name" value={v.name} onChange={set("name")} required={mode === "register"} />
-            </div>
-          )}
+          <p className="mb-1 font-display text-xl font-semibold text-navy">Sign in or create your account</p>
+          <p className="mb-6 text-sm text-muted">One tap with your Google account — no password to remember.</p>
+          <GoogleButton flow="customer" next={next ?? "/account"} />
+          {error && GOOGLE_ERRORS[error] && <p role="alert" className="mt-4 rounded-xl bg-danger/10 p-3 text-sm text-danger">{GOOGLE_ERRORS[error]}</p>}
+          <details className="group mt-6 border-t border-line pt-4">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm text-muted hover:text-navy">
+              Made your account with your mobile number before?
+              <span aria-hidden className="transition-transform group-open:rotate-180">⌄</span>
+            </summary>
+            <div className="pt-3">{form}</div>
+          </details>
         </>
-        <div>
-          <label className="label" htmlFor="a-phone">Mobile number</label>
-          <input id="a-phone" className="field" type="tel" dir="ltr" inputMode="tel" autoComplete="tel" placeholder="01xxxxxxxxx" value={v.phone} onChange={set("phone")} required />
-        </div>
-        <div>
-          <label className="label" htmlFor="a-pw">Password</label>
-          <input id="a-pw" className="field" type="password" dir="ltr" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "register" ? 6 : 1} value={v.password} onChange={set("password")} required />
-          {mode === "register" && <p className="mt-1 text-xs text-muted">At least 6 characters.</p>}
-        </div>
-        {error && <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">{error}</p>}
-        <button className="btn btn-primary btn-lg mt-2 w-full" disabled={pending}>
-          {pending ? "Please wait…" : mode === "login" ? "Sign in" : "Create my account"}
-        </button>
-        {mode === "login" && <p className="text-center text-xs text-muted">Forgot your password? Message us on WhatsApp and we&apos;ll reset it.</p>}
-      </form>
+      ) : (
+        <>
+          <p className="mb-6 font-display text-xl font-semibold text-navy">Sign in</p>
+          {form}
+        </>
+      )}
     </div>
   );
 }

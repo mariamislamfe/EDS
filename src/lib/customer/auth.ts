@@ -6,7 +6,8 @@ import { cache } from "react";
 import { one, q } from "@/lib/db";
 
 /**
- * Customer accounts: mobile number + password.
+ * Customer accounts: "Sign in with Google" (new accounts), or mobile number + password for
+ * accounts made before Google sign-in existed.
  * - The session cookie is `<id>.<version>.<exp>.<hmac>`; the signing secret lives in
  *   settings key "private_customer_secret" ("private_%" keys never reach the storefront).
  * - Bumping customers.session_version signs that customer out everywhere.
@@ -18,7 +19,7 @@ const SESSION_DAYS = 90;
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
 export type Customer = {
-  id: string; name: string; phone: string; email: string | null;
+  id: string; name: string; phone: string | null; email: string | null; avatar_url: string | null; has_password: boolean;
   governorate_id: string | null; city: string | null; address: string | null; created_at: string;
 };
 
@@ -72,12 +73,31 @@ export const getCustomer = cache(async (): Promise<Customer | null> => {
     const expected = sign(await getSecret(), `${id}.${ver}.${expStr}`);
     if (!safeEqual(Buffer.from(mac, "hex"), Buffer.from(expected, "hex"))) return null;
     return await one<Customer>(
-      `select id, name, phone, email, governorate_id, city, address, created_at
+      `select id, name, phone, email, avatar_url, password_hash is not null as has_password, governorate_id, city, address, created_at
          from customers where id = $1 and session_version = $2`, [id, Number(ver)]);
   } catch {
     return null;
   }
 });
+
+/**
+ * After Google confirmed who this is: find their account (by Google id, else an older account
+ * with the same email that isn't linked yet), or make one, and sign them in.
+ */
+export async function signInCustomerWithGoogle(u: { sub: string; email: string; name: string; picture: string | null }) {
+  const row =
+    (await one<{ id: string; session_version: number }>(
+      `update customers set avatar_url = $2 where google_sub = $1 returning id, session_version`, [u.sub, u.picture])) ??
+    (await one<{ id: string; session_version: number }>(
+      `update customers set google_sub = $1, avatar_url = $2
+        where id = (select id from customers where google_sub is null and lower(email) = $3 order by created_at limit 1)
+        returning id, session_version`, [u.sub, u.picture, u.email])) ??
+    (await one<{ id: string; session_version: number }>(
+      `insert into customers (name, email, google_sub, avatar_url) values ($1, $2, $3, $4)
+       on conflict (google_sub) do update set avatar_url = excluded.avatar_url returning id, session_version`,
+      [u.name, u.email, u.sub, u.picture]));
+  await startSession(row!.id, row!.session_version);
+}
 
 // ---- brute-force guard (per server instance) ----
 const attempts = new Map<string, { n: number; until: number }>();

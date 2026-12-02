@@ -174,7 +174,7 @@ export function HeroBanner({ lead, accent, subtitle, slides, stats, proof }: {
           <span className="block">
             {words.map((w, k) => <span key={k} className="hero-word inline-block" style={{ ["--i" as string]: k }}>{w}&nbsp;</span>)}
           </span>
-          {accent && <span className="hero-word block font-serif font-normal italic tracking-[-0.02em] text-teal" style={{ ["--i" as string]: words.length }}>{accent}</span>}
+          {accent && <span className="hero-word block accent tracking-[-0.02em] text-teal" style={{ ["--i" as string]: words.length }}>{accent}</span>}
         </h1>
         <p className="hero-in hero-in-2 mx-auto mt-[1.8svh] max-w-lg text-[clamp(0.95rem,2svh,1.1rem)] leading-relaxed text-white/70">{subtitle}</p>
 

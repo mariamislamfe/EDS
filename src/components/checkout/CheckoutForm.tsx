@@ -11,6 +11,7 @@ import { useI18n } from "@/lib/i18n/client";
 import { cart, useCart, useHydrated } from "@/lib/store";
 import { useQuote } from "@/components/commerce/useQuote";
 import { cn } from "@/lib/utils";
+import { GoogleButton } from "@/components/account/GoogleButton";
 
 type Gov = { id: string; name_en: string; name_ar: string; shipping_fee: number | null };
 
@@ -18,10 +19,10 @@ type Gov = { id: string; name_en: string; name_ar: string; shipping_fee: number 
 const DETAILS_KEY = "eds_checkout_details_v1";
 const DETAIL_FIELDS = ["name", "phone", "email", "governorate_id", "city", "address"] as const;
 
-export type CheckoutCustomer = { name: string; phone: string; email: string | null; governorate_id: string | null; city: string | null; address: string | null };
+export type CheckoutCustomer = { name: string; phone: string | null; email: string | null; governorate_id: string | null; city: string | null; address: string | null };
 
-export function CheckoutForm({ governorates, paymentMethods, emailRequired, customer }: {
-  governorates: Gov[]; paymentMethods: PaymentMethod[]; emailRequired: boolean; customer: CheckoutCustomer | null;
+export function CheckoutForm({ governorates, paymentMethods, emailRequired, customer, googleSignIn }: {
+  governorates: Gov[]; paymentMethods: PaymentMethod[]; emailRequired: boolean; customer: CheckoutCustomer | null; googleSignIn: boolean;
 }) {
   const { t, locale } = useI18n();
   const router = useRouter();
@@ -32,8 +33,6 @@ export function CheckoutForm({ governorates, paymentMethods, emailRequired, cust
     governorate_id: customer?.governorate_id && governorates.some((g) => g.id === customer.governorate_id) ? customer.governorate_id : "",
     city: customer?.city ?? "", address: customer?.address ?? "", notes: "",
   });
-  const [makeAccount, setMakeAccount] = useState(true);
-  const [accountPassword, setAccountPassword] = useState("");
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(DETAILS_KEY) ?? "null") as Partial<Record<(typeof DETAIL_FIELDS)[number], string>> | null;
@@ -61,8 +60,6 @@ export function CheckoutForm({ governorates, paymentMethods, emailRequired, cust
     if (fieldErr === k) setFieldErr(null);
   };
   const extraErrors: Record<string, string> = {
-    account_exists: "This mobile number already has an account. Sign in first to save this order to it, or untick “Create an account”.",
-    invalid_password: "Choose a password of at least 6 characters for your account.",
     rate_limited: "Too many orders from this connection in a few minutes. Please wait a little and try again, or call us.",
   };
   const errText = (code: string) => extraErrors[code] ?? (t.checkout.errors as Record<string, string>)[code] ?? t.checkout.errors.generic;
@@ -93,7 +90,6 @@ export function CheckoutForm({ governorates, paymentMethods, emailRequired, cust
         payment_method: payment,
         coupon_code: quote?.coupon_valid ? coupon : null,
         customer: { ...form, email: form.email.trim() },
-        create_account_password: !customer && makeAccount ? accountPassword : null,
       });
       if (res.ok) {
         trackPixel("Purchase", { value: quote?.total ?? 0, currency: "EGP", content_ids: lines.map((l) => l.id), content_type: "product", num_items: lines.reduce((n, l) => n + l.qty, 0) }, { eventID: res.number });
@@ -103,7 +99,7 @@ export function CheckoutForm({ governorates, paymentMethods, emailRequired, cust
       } else {
         submitting.current = false;
         setError(errText(res.error));
-        const fieldMap: Record<string, string> = { account_exists: "phone", invalid_password: "account_password", invalid_name: "name", invalid_phone: "phone", invalid_city: "city", invalid_address: "address", invalid_email: "email", invalid_governorate: "governorate_id" };
+        const fieldMap: Record<string, string> = { invalid_name: "name", invalid_phone: "phone", invalid_city: "city", invalid_address: "address", invalid_email: "email", invalid_governorate: "governorate_id" };
         setFieldErr(fieldMap[res.error] ?? null);
         if (res.error === "cart_changed") router.refresh();
       }
@@ -146,22 +142,17 @@ export function CheckoutForm({ governorates, paymentMethods, emailRequired, cust
               Signed in as <strong>{customer.name}</strong> — this order will be saved to <Link href="/account" className="underline underline-offset-4">your account</Link>.
             </p>
           ) : (
-            <div className="rounded-2xl border border-line p-4 sm:col-span-2">
-              <label className="flex cursor-pointer items-start gap-3">
-                <input type="checkbox" checked={makeAccount} onChange={(e) => setMakeAccount(e.target.checked)} className="mt-1 size-4 accent-navy" />
-                <span>
-                  <span className="block font-medium text-navy">Create an account to follow this order</span>
-                  <span className="block text-sm text-muted">See all your orders and their status any time. Already have one? <Link href="/account?next=/checkout" className="text-teal-strong underline underline-offset-4">Sign in</Link></span>
-                </span>
-              </label>
-              {makeAccount && (
-                <div className="mt-4 max-w-sm">
-                  <label htmlFor="f-account_password" className="label">Choose a password</label>
-                  <input id="f-account_password" type="password" className="field" dir="ltr" autoComplete="new-password" minLength={6} required
-                    value={accountPassword} onChange={(e) => { setAccountPassword(e.target.value); if (fieldErr === "account_password") setFieldErr(null); }}
-                    aria-invalid={fieldErr === "account_password"} />
-                  <p className="mt-1 text-xs text-muted">At least 6 characters. You&apos;ll sign in with your mobile number.</p>
-                </div>
+            <div className="flex flex-col gap-3 rounded-2xl border border-line p-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between">
+              <span>
+                <span className="block font-medium text-navy">Save this order to your account</span>
+                <span className="block text-sm text-muted">Sign in to see all your orders and their status any time — or just order as a guest.</span>
+              </span>
+              {googleSignIn ? (
+                <GoogleButton flow="customer" next="/checkout" className="sm:w-auto sm:shrink-0"
+                  // keep what was typed so far; it is restored when they come back from Google
+                  onClick={() => { try { localStorage.setItem(DETAILS_KEY, JSON.stringify(Object.fromEntries(DETAIL_FIELDS.map((k) => [k, form[k]])))); } catch { /* ignore */ } }} />
+              ) : (
+                <Link href="/account?next=/checkout" className="btn btn-ghost btn-sm shrink-0">Sign in</Link>
               )}
             </div>
           )}

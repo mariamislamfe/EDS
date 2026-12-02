@@ -66,7 +66,7 @@ export default async function AboutPage() {
 
       <section className="container-x py-24 lg:py-32">
         <h2 className="display mb-12 text-[clamp(2.2rem,4.4vw,4rem)] leading-[0.95]">
-          What we <span className="font-serif font-normal italic text-teal-strong">stand for.</span>
+          What we <span className="accent text-teal-strong">stand for.</span>
         </h2>
         <dl className="grid gap-x-12 border-t border-line sm:grid-cols-2" data-stagger>
           {PRINCIPLES.map((p) => (

@@ -4,7 +4,7 @@ import { LazyTiles } from "./LazyTiles";
 
 /**
  * A cinematic night map (OpenStreetMap tiles, recoloured to the site's navy)
- * drawn as one responsive SVG: a glowing route joins the branches, each pin is
+ * drawn as one responsive SVG: each pin is
  * the EDS mark, and glass store cards float over the map. Every pin and card
  * opens that branch in Google Maps.
  */
@@ -45,34 +45,24 @@ export function StoreMap({ locations, stats = [] }: { locations: StoreLocation[]
         <div>
           <p className="eyebrow mb-3">Visit us</p>
           <h2 id="visit-title" className="display text-[clamp(1.9rem,3.6vw,3rem)] leading-[0.95]">
-            Find us <span className="font-serif font-normal italic text-teal-strong">in person.</span>
+            Find us <span className="accent text-teal-strong">in person.</span>
           </h2>
         </div>
         <p className="max-w-sm text-muted">{pts.length} branches. Tap a pin or a card to open directions in Google Maps.</p>
       </div>
 
-      <div className="on-dark relative isolate overflow-hidden rounded-xl bg-[#04182f] shadow-[0_50px_100px_-50px_rgb(2_28_56/0.8)]" data-rise>
+      <div className="on-dark relative isolate overflow-hidden rounded-xl bg-[#04182f]" data-rise>
         <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="xMidYMid slice" className="block aspect-[60/31] w-full lg:aspect-[21/9]" role="img" aria-label="Map of EDS branches">
           <defs>
             <radialGradient id="map-vignette" cx="50%" cy="50%" r="70%">
               <stop offset="55%" stopColor="#021c38" stopOpacity="0" />
               <stop offset="100%" stopColor="#021c38" stopOpacity="0.75" />
             </radialGradient>
-            <filter id="map-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6" /></filter>
             <clipPath id="pin-clip"><circle r="17" /></clipPath>
           </defs>
           <LazyTiles tiles={tiles} z={z} size={TILE} />
           <rect width={VIEW_W} height={VIEW_H} fill="#1d5fa3" opacity="0.35" style={{ mixBlendMode: "color" }} />
           <rect width={VIEW_W} height={VIEW_H} fill="url(#map-vignette)" />
-          {pts.length > 1 && (() => {
-            const pp = pts.map((p) => `${lon2x(p.lng, z) - left},${lat2y(p.lat, z) - top}`).join(" ");
-            return (
-              <g>
-                <polyline points={pp} fill="none" stroke="#65c2c7" strokeWidth="6" opacity="0.35" filter="url(#map-glow)" />
-                <polyline points={pp} fill="none" stroke="#65c2c7" strokeWidth="2.5" strokeDasharray="10 12" strokeLinecap="round" className="map-route" />
-              </g>
-            );
-          })()}
           {pts.map((p) => {
             const x = lon2x(p.lng, z) - left, y = lat2y(p.lat, z) - top;
             const label = p.name_en.replace(/^EDS\s+/, "");

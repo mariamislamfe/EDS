@@ -4,24 +4,35 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BadgePercent, Boxes, ExternalLink, GraduationCap, LayoutDashboard, Layers, Menu, Package, PanelsTopLeft,
-  LogOut, Settings, ShoppingCart, Stethoscope, Tag, X,
+  LogOut, Settings, ShoppingCart, Star, Stethoscope, Tag, X, LayoutList,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { adminLogout } from "@/lib/admin/session-actions";
 
-const NAV = [
-  { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
-  { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
-  { href: "/admin/products", label: "Products", icon: Package },
-  { href: "/admin/bundles", label: "Bundles", icon: Boxes },
-  { href: "/admin/years", label: "Academic years", icon: GraduationCap },
-  { href: "/admin/categories", label: "Categories", icon: Layers },
-  { href: "/admin/specialties", label: "Specialties", icon: Stethoscope },
-  { href: "/admin/brands", label: "Brands", icon: Tag },
-  { href: "/admin/promotions", label: "Promotions", icon: BadgePercent },
-  { href: "/admin/content", label: "Website content", icon: PanelsTopLeft },
-  { href: "/admin/settings", label: "Store settings", icon: Settings },
+// grouped by what the owner is trying to do
+const GROUPS = [
+  { label: "Sales", items: [
+    { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
+    { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
+    { href: "/admin/reviews", label: "Customer reviews", icon: Star },
+  ] },
+  { label: "Catalog", items: [
+    { href: "/admin/products", label: "Products", icon: Package },
+    { href: "/admin/bundles", label: "Bundles & clinic packages", icon: Boxes },
+    { href: "/admin/categories", label: "Categories", icon: Layers },
+    { href: "/admin/years", label: "Academic years & subjects", icon: GraduationCap },
+    { href: "/admin/specialties", label: "Specialties", icon: Stethoscope },
+    { href: "/admin/brands", label: "Brands", icon: Tag },
+  ] },
+  { label: "Website", items: [
+    { href: "/admin/content", label: "Homepage & banners", icon: PanelsTopLeft },
+    { href: "/admin/page-sections", label: "Students & Dentists pages", icon: LayoutList },
+    { href: "/admin/promotions", label: "Offers & coupons", icon: BadgePercent },
+  ] },
+  { label: "Store", items: [
+    { href: "/admin/settings", label: "Settings & team", icon: Settings },
+  ] },
 ];
 
 export function AdminNav() {
@@ -30,18 +41,25 @@ export function AdminNav() {
   useEffect(() => setOpen(false), [pathname]);
 
   const links = (
-    <nav className="flex flex-col gap-0.5" aria-label="Dashboard">
-      {NAV.map((n) => {
-        const active = n.exact ? pathname === n.href : pathname.startsWith(n.href);
-        return (
-          <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}
-            className={cn("flex h-10 items-center gap-3 rounded-xl px-3 text-[0.92rem] transition-colors",
-              active ? "bg-navy text-white" : "text-ink hover:bg-white")}>
-            <n.icon className="size-[18px]" strokeWidth={1.8} />
-            {n.label}
-          </Link>
-        );
-      })}
+    <nav className="flex flex-col gap-5" aria-label="Dashboard">
+      {GROUPS.map((g) => (
+        <div key={g.label}>
+          <p className="mb-1.5 px-3 font-mono text-[0.68rem] uppercase tracking-[0.14em] text-muted">{g.label}</p>
+          <div className="flex flex-col gap-0.5">
+            {g.items.map((n) => {
+              const active = "exact" in n && n.exact ? pathname === n.href : pathname.startsWith(n.href);
+              return (
+                <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined}
+                  className={cn("flex min-h-10 items-center gap-3 rounded-xl px-3 text-[0.92rem] transition-colors",
+                    active ? "bg-navy text-white" : "text-ink hover:bg-white")}>
+                  <n.icon className="size-[18px] shrink-0" strokeWidth={1.8} />
+                  {n.label}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </nav>
   );
 

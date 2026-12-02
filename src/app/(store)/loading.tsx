@@ -1,6 +1,9 @@
+import { ScrollToTop } from "@/components/layout/ScrollToTop";
+
 export default function Loading() {
   return (
-    <div className="container-x py-10" aria-busy="true">
+    <div className="container-x min-h-[100svh] py-10" aria-busy="true">
+      <ScrollToTop />
       <div className="skeleton h-4 w-40" />
       <div className="skeleton mt-6 h-14 w-2/3 max-w-xl" />
       <div className="mt-12 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 xl:grid-cols-4">

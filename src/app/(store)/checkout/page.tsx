@@ -3,6 +3,7 @@ import { getGovernorates, getSettings } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { getCustomer } from "@/lib/customer/auth";
+import { googleConfigured } from "@/lib/google";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -19,6 +20,7 @@ export default async function CheckoutPage() {
         governorates={governorates}
         paymentMethods={settings.paymentMethods.filter((m) => m.enabled)}
         emailRequired={settings.checkout.email_required}
+        googleSignIn={googleConfigured}
         customer={customer && { name: customer.name, phone: customer.phone, email: customer.email, governorate_id: customer.governorate_id, city: customer.city, address: customer.address }}
       />
     </div>

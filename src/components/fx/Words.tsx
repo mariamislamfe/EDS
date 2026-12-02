@@ -1,5 +1,5 @@
 /** Splits a heading into masked words for the [data-split] rise (server-safe). */
-export function Words({ text, accent, accentClass = "font-serif font-normal italic text-teal-strong" }: { text: string; accent?: string; accentClass?: string }) {
+export function Words({ text, accent, accentClass = "accent text-teal-strong" }: { text: string; accent?: string; accentClass?: string }) {
   const parts = text.split(" ").filter(Boolean);
   const acc = accent ? accent.split(" ").filter(Boolean) : [];
   return (

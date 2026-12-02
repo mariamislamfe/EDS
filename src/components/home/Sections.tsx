@@ -1,52 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { MessageCircle, Phone, Mail } from "lucide-react";
-import type { Banner, Brand, CatalogProduct, Category, StoreSettings } from "@/lib/types";
+import type { Banner, Brand, CatalogProduct, StoreSettings } from "@/lib/types";
 import { Rail } from "@/components/ui/Rail";
 import { ProductCard } from "@/components/commerce/ProductCard";
-import type { Feedback, TaxStat } from "@/lib/catalog";
-import { fmt, pick, type Dictionary, type Locale } from "@/lib/i18n";
-import { SectionHead } from "@/components/ui/Section";
+import type { Feedback } from "@/lib/catalog";
+import { pick, type Dictionary, type Locale } from "@/lib/i18n";
 import { Words } from "@/components/fx/Words";
 import { cn } from "@/lib/utils";
-
-/** Asymmetric mosaic: the first category gets a large tile, the rest flow around it. */
-export function CategoryMosaic({ categories, stats, t, locale, title, audience }: {
-  categories: Category[]; stats: Record<string, TaxStat>; t: Dictionary; locale: Locale; title: string; audience?: "dentist" | "student";
-}) {
-  const list = categories.filter((c) => (stats[c.slug]?.count ?? 0) > 0).slice(0, 7);
-  if (!list.length) return null;
-  return (
-    <section className="container-x py-14 lg:py-20" data-reveal>
-      <SectionHead title={title} href="/shop" linkLabel={t.common.seeAll} />
-      <ul className="grid auto-rows-[11rem] grid-cols-2 gap-3 sm:auto-rows-[13rem] md:grid-cols-4 lg:gap-4">
-        {list.map((c, i) => {
-          const cover = c.image_url ?? stats[c.slug]?.covers[0];
-          const big = i === 0;
-          return (
-            <li key={c.id} className={cn(big && "col-span-2 row-span-2", i === 3 && "md:col-span-2")}>
-              <Link
-                href={`/categories/${c.slug}${audience ? `?audience=${audience}` : ""}`}
-                className="group relative flex h-full flex-col justify-end overflow-hidden rounded-[1.5rem] bg-cloud p-5"
-              >
-                {cover && (
-                  <Image src={cover} alt="" fill sizes={big ? "(min-width:768px) 50vw, 100vw" : "(min-width:768px) 25vw, 50vw"}
-                    className={cn("object-contain mix-blend-multiply transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.06]", big ? "p-[14%] pb-[22%]" : "p-[18%] pb-[30%]")} />
-                )}
-                <span className="relative">
-                  <span className={cn("block font-display font-semibold leading-tight text-navy", big ? "text-2xl sm:text-3xl" : "text-base sm:text-lg")}>
-                    {pick(locale, c.name_en, c.name_ar)}
-                  </span>
-                  <span className="text-sm text-muted">{fmt(t.dentists.specialtyProducts, { n: stats[c.slug]?.count ?? 0 })}</span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
 
 export function BrandStrip({ brands, title, fan }: { brands: (Brand & { count?: number })[]; title: string; fan?: React.ReactNode }) {
   if (!brands.length) return null;
@@ -68,7 +29,7 @@ export function BrandStrip({ brands, title, fan }: { brands: (Brand & { count?: 
       <div className="container-x mb-4 flex flex-col items-center text-center">
         <p className="eyebrow mb-3">{title}</p>
         <h2 id="brands-title" className="display max-w-2xl text-[clamp(1.9rem,3.6vw,3rem)] leading-[0.98]">
-          Trusted names, <span className="font-serif font-normal italic text-teal-strong">one store.</span>
+          Trusted names, <span className="accent text-teal-strong">one store.</span>
         </h2>
         <p className="mt-3 max-w-md text-muted">{brands.length} brands across the catalogue — tap one to see everything we stock from it.</p>
       </div>
@@ -168,7 +129,7 @@ export function FeedbackWall({ items }: { items: Feedback[] }) {
               </span>
             ) : (
               <blockquote className="relative mt-4 flex flex-1 flex-col">
-                <span aria-hidden className="font-serif text-6xl leading-[0.6] text-teal">“</span>
+                <span aria-hidden className="font-display text-6xl font-bold leading-[0.6] text-teal">“</span>
                 <span className="mt-3 rounded-lg rounded-tl-none bg-white/[0.08] px-4 py-3 text-[1.02rem] leading-relaxed text-white/90 ring-1 ring-white/10">
                   <span className="line-clamp-[7]">{f.quote}</span>
                 </span>
@@ -196,7 +157,7 @@ export function FeedbackWall({ items }: { items: Feedback[] }) {
         <div>
           <p className="eyebrow mb-3">Customer feedback</p>
           <h2 id="feedback-title" className="display text-[clamp(1.9rem,3.6vw,3rem)] leading-[0.95]">
-            Straight from <span className="font-serif font-normal italic text-teal-strong">our customers.</span>
+            Straight from <span className="accent text-teal-strong">our customers.</span>
           </h2>
         </div>
         <p className="font-mono text-xs uppercase tracking-[0.14em] text-muted">Real messages · unedited</p>
@@ -249,7 +210,7 @@ export function SaleBand({ products, t, locale }: { products: CatalogProduct[]; 
     <p aria-hidden={hidden || undefined} className="flex shrink-0 items-center">
       {Array.from({ length: 4 }, (_, i) => (
         <span key={i} className="display flex items-center gap-8 pe-8 text-[clamp(2.6rem,6vw,5.5rem)] leading-none tracking-[-0.05em]">
-          <span className={i % 2 ? "font-serif font-normal italic tracking-[-0.02em] text-teal-strong" : "text-navy"}>On sale</span>
+          <span className={i % 2 ? "accent tracking-[-0.02em] text-teal-strong" : "text-navy"}>On sale</span>
           <span className="size-4 rounded-full bg-teal sm:size-6" />
         </span>
       ))}

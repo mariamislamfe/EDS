@@ -49,7 +49,7 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
         <div className="container-x relative pb-16 pt-10 lg:pb-24 lg:pt-16">
           <p className="eyebrow animate-rise">Clinic setup</p>
           <h1 className="display mt-5 max-w-5xl text-[clamp(3rem,9vw,8rem)] leading-[0.86] tracking-[-0.055em] text-white animate-rise [animation-delay:80ms]">
-            Build your <span className="font-serif font-normal italic text-teal">clinic</span>, station by station.
+            Build your <span className="accent text-teal">clinic</span>, station by station.
           </h1>
           <p className="mt-6 max-w-xl text-lg text-white/70 animate-rise [animation-delay:160ms]">
             Whether you&apos;re graduating or opening a new room: walk the plan, open any station, or start from a ready package.
@@ -74,7 +74,7 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
       <section className="container-x py-16 lg:py-24" aria-labelledby="packages-title">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <h2 id="packages-title" className="display text-[clamp(2rem,4.4vw,3.6rem)] leading-[0.95]">
-            Ready <span className="font-serif font-normal italic text-teal-strong">packages.</span>
+            Ready <span className="accent text-teal-strong">packages.</span>
           </h2>
           <p className="max-w-sm text-muted">Curated sets for a complete room — one order, everything in its place.</p>
         </div>

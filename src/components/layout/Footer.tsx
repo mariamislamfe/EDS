@@ -26,7 +26,7 @@ export async function Footer() {
       <div aria-hidden className="mm-grid-dark absolute inset-0 opacity-60" />
       <div className="container-x relative flex flex-col gap-8 border-b border-white/10 pb-14 pt-20 lg:flex-row lg:items-end lg:justify-between">
         <p className="display max-w-3xl text-[clamp(2.4rem,5.4vw,5rem)] leading-[0.92] text-white">
-          Precision starts <span className="font-serif font-normal italic text-teal">here.</span>
+          Precision starts <span className="accent text-teal">here.</span>
         </p>
         <div className="flex flex-wrap gap-3">
           <Link href="/students" className="btn btn-light btn-lg" data-magnetic>Student essentials</Link>

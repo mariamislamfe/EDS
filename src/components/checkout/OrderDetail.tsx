@@ -10,7 +10,7 @@ export interface OrderData {
     notes: string | null; subtotal: number; discount_total: number; shipping_total: number; shipping_pending: boolean;
     total: number; coupon_code: string | null; created_at: string;
   };
-  items: { id: string; name: string; variant_label: string | null; image_url: string | null; unit_price: number; quantity: number; line_total: number }[];
+  items: { id: string; product_id?: string | null; name: string; variant_label: string | null; image_url: string | null; unit_price: number; quantity: number; line_total: number }[];
   history: { status: OrderStatus; created_at: string }[];
 }
 

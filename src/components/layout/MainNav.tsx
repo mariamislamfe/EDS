@@ -145,7 +145,6 @@ function StudentsPanel({ years }: { years: Year[] }) {
           All student essentials <ArrowUpRight className="size-4 transition-transform group-hover/l:-translate-y-0.5 group-hover/l:translate-x-0.5" />
         </Link>
         <Link href="/bundles" className="text-ink/75 hover:text-navy-deep">Ready-made kits</Link>
-        <Link href="/clinic-setup?for=student" className="text-ink/75 hover:text-navy-deep">Set up your clinic</Link>
         <Link href="/shop?audience=student" className="text-ink/75 hover:text-navy-deep">Shop all student products</Link>
         <p className="mt-auto text-sm leading-relaxed text-muted">Every year comes with its own checklist — tick it off as you shop.</p>
       </div>

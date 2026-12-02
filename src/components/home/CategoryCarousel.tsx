@@ -320,6 +320,7 @@ function CategorySearch({ items, onPick, onFocus }: { items: CarouselCategory[];
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
+  const [room, setRoom] = useState(288);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const warmed = useRef(false);
@@ -337,8 +338,34 @@ function CategorySearch({ items, onPick, onFocus }: { items: CarouselCategory[];
     if (!open) return;
     const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
+    // the list is as tall as the space left under the box (above the phone keyboard), never cut off
+    const vv = window.visualViewport;
+    const fit = () => {
+      const r = box.current?.getBoundingClientRect();
+      if (!r) return;
+      const bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      setRoom(Math.max(132, Math.min(288, bottom - r.bottom - 20)));
+    };
+    fit();
+    vv?.addEventListener("resize", fit);
+    window.addEventListener("scroll", fit, { passive: true });
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      vv?.removeEventListener("resize", fit);
+      window.removeEventListener("scroll", fit);
+    };
   }, [open]);
+
+  // opened low on the screen: bring the box up under the header so its list has room
+  const lift = () => {
+    const r = box.current?.getBoundingClientRect();
+    if (!r) return;
+    const vh = window.visualViewport?.height ?? window.innerHeight;
+    if (r.top > vh * 0.3 || r.top < 64) {
+      const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollBy({ top: r.top - 80, behavior: smooth ? "smooth" : "auto" });
+    }
+  };
 
   const choose = (i: number) => {
     onPick(i);
@@ -368,6 +395,7 @@ function CategorySearch({ items, onPick, onFocus }: { items: CarouselCategory[];
         onFocus={() => {
           setOpen(true);
           onFocus();
+          lift();
           // fetch the saved showcase photos now (~20 KB each), so a picked card arrives with its photo
           if (!warmed.current) {
             warmed.current = true;
@@ -394,7 +422,7 @@ function CategorySearch({ items, onPick, onFocus }: { items: CarouselCategory[];
       {open && (
         <div className="absolute inset-x-0 top-full mt-2 overflow-hidden rounded-xl bg-white text-navy-deep shadow-[0_24px_60px_-20px_rgb(0_0_0/0.6)] ring-1 ring-black/5">
           {results.length ? (
-            <ul id={listId} role="listbox" aria-label="Categories" className="max-h-[min(18rem,45svh)] overflow-y-auto overscroll-contain py-1">
+            <ul id={listId} role="listbox" aria-label="Categories" className="overflow-y-auto overscroll-contain py-1" style={{ maxHeight: room }}>
               {results.map((r, k) => (
                 <li key={r.c.href} id={`${id}-o${k}`} role="option" aria-selected={k === cur}
                   onPointerDown={(e) => e.preventDefault()} // keep focus in the box until the pick

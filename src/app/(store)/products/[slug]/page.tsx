@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getPairedProducts, getProduct, getRelatedProducts } from "@/lib/catalog";
+import { getPairedProducts, getProduct, getProductReviews, getRelatedProducts } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/env";
 import { ProductView } from "@/components/product/ProductView";
 import { RecentlyViewed } from "@/components/product/RecentlyViewed";
+import { ProductReviews } from "@/components/product/ProductReviews";
 import { ProductRailSection } from "@/components/commerce/ProductCollections";
 import { Breadcrumbs } from "@/components/ui/Section";
 
@@ -31,9 +32,10 @@ export default async function ProductPage({ params }: Props) {
   const [{ slug }, { t, locale }] = await Promise.all([params, getI18n()]);
   const product = await getProduct(decodeURIComponent(slug));
   if (!product) notFound();
-  const [relatedAll, paired] = await Promise.all([
+  const [relatedAll, paired, feedback] = await Promise.all([
     getRelatedProducts(product.id, product.categories.map((c) => c.id)),
     getPairedProducts(product.id),
+    getProductReviews(product.id).catch(() => ({ reviews: [], count: 0, average: null })),
   ]);
   const related = relatedAll.filter((r) => !paired.some((x) => x.id === r.id));
   const name = pick(locale, product.name_en, product.name_ar);
@@ -55,6 +57,9 @@ export default async function ProductPage({ params }: Props) {
       availability: product.in_stock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url: `${SITE_URL}/products/${product.slug}`,
     },
+    aggregateRating: feedback.count > 0 && feedback.average != null
+      ? { "@type": "AggregateRating", ratingValue: feedback.average, reviewCount: feedback.count }
+      : undefined,
   };
 
   const header = (
@@ -111,6 +116,8 @@ export default async function ProductPage({ params }: Props) {
             )}
           </div>
         )}
+
+        <ProductReviews reviews={feedback.reviews} count={feedback.count} average={feedback.average} />
       </div>
 
       {paired.length > 0 && (

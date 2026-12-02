@@ -75,7 +75,7 @@ export default async function YearPage({ params, searchParams }: Props) {
         <section className="container-x py-12" aria-labelledby="subjects-title">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <h2 id="subjects-title" className="display text-[clamp(1.8rem,3.6vw,3rem)] leading-[0.95]">
-              Pick a <span className="font-serif font-normal italic text-teal-strong">subject.</span>
+              Pick a <span className="accent text-teal-strong">subject.</span>
             </h2>
             <p className="text-sm text-muted">{subjects.length} subjects in {name}</p>
           </div>
