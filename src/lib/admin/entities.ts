@@ -49,16 +49,19 @@ export const ENTITIES = {
   categories: {
     table: "categories", title: "Categories", singular: "category",
     orderBy: [{ column: "sort_order" }, { column: "name_en" }],
-    columns: ["name_en", "name_ar", "slug", "is_visible", "show_on_home"],
+    columns: ["name_en", "name_ar", "slug", "is_visible", "show_for_dentists", "in_clinic_setup"],
     fields: [
       ...taxonomyFields(),
-      { name: "parent_id", label: "Parent category", type: "select", optionsFrom: "categories", help: "Optional. Products in a sub-category also appear in its parent." },
+      { name: "parent_id", label: "Parent category", type: "select", optionsFrom: "categories", help: "Optional. Pick a parent to make this a sub-category (a type), e.g. “Files” under “Endodontic Supplies”. Sub-categories are listed on the left when the parent is open, and their products also appear in the parent." },
+      { name: "show_for_dentists", label: "Show on the Dentists page", type: "boolean", half: true, help: "Top-level categories only: a shelf on the Dentists page and in its menu." },
+      { name: "in_clinic_setup", label: "Show in “Setup your clinic”", type: "boolean", half: true, help: "Top-level categories only, e.g. Dental chairs, Sterilisation, X-ray: a tab on the Setup your clinic page and in its menu." },
       { name: "show_on_home", label: "Feature on the homepage", type: "boolean" },
     ],
     schema: z.object({
       name_en: z.string().trim().min(1).max(120), name_ar: optText, slug,
       description_en: optText, description_ar: optText, image_url: optUrl,
       sort_order: int.default(0), is_visible: z.coerce.boolean(), show_on_home: z.coerce.boolean(),
+      show_for_dentists: z.coerce.boolean(), in_clinic_setup: z.coerce.boolean(),
       parent_id: z.string().uuid().nullish().or(z.literal("")).transform((v) => v || null),
     }),
   },
@@ -166,9 +169,12 @@ export const ENTITIES = {
   testimonials: {
     table: "testimonials", title: "Customer feedback", singular: "feedback",
     orderBy: [{ column: "sort_order" }],
-    columns: ["author", "quote", "is_visible"],
+    columns: ["author", "quote", "product_id", "show_on_home", "show_on_clinic", "is_visible"],
     fields: [
-      { name: "image_url", label: "Feedback photo / screenshot", type: "image", help: "e.g. a screenshot of a WhatsApp message. Shown in a fixed 4:5 frame with the site's colours, so every card matches." },
+      { name: "image_url", label: "Feedback photo / screenshot", type: "image", help: "e.g. a screenshot of a WhatsApp message or a customer's photo of the product. Shown in a fixed 4:5 frame with the site's colours, so every card matches." },
+      { name: "product_id", label: "Product (optional)", type: "select", optionsFrom: "products", help: "Pick the product this feedback is about: it then shows on that product's page under “From our customers”." },
+      { name: "show_on_home", label: "Also show on the homepage", type: "boolean", half: true },
+      { name: "show_on_clinic", label: "Show on “Setup your clinic”", type: "boolean", half: true, help: "Feedback from clinics you equipped." },
       { name: "author", label: "Customer name", type: "text", help: "Optional. Only publish real feedback you have permission to share." },
       { name: "role_en", label: "Role (English)", type: "text", half: true, dir: "ltr", help: "e.g. 3rd-year student" },
       { name: "role_ar", label: "Role (Arabic)", type: "text", half: true, dir: "rtl" },
@@ -178,8 +184,29 @@ export const ENTITIES = {
     ],
     schema: z.object({
       image_url: optUrl, author: optText, role_en: optText, role_ar: optText, quote: optText,
+      product_id: z.string().uuid().nullish().or(z.literal("")).transform((v) => v || null),
+      show_on_home: z.coerce.boolean(), show_on_clinic: z.coerce.boolean(),
       sort_order: int.default(0), is_visible: z.coerce.boolean(),
     }).refine((v) => v.image_url || v.quote, { message: "Add a photo or a quote", path: ["image_url"] }),
+  },
+  clinic_projects: {
+    table: "clinic_projects", title: "Clinics we equipped", singular: "clinic",
+    orderBy: [{ column: "sort_order" }, { column: "created_at", ascending: false }],
+    columns: ["title_en", "location", "is_visible"],
+    fields: [
+      { name: "image_url", label: "Photo of the finished clinic", type: "image", required: true, help: "A wide photo of the room works best. Add one entry per photo." },
+      { name: "title_en", label: "Title (English)", type: "text", required: true, half: true, dir: "ltr", help: "e.g. Dr. Ahmed's clinic" },
+      { name: "title_ar", label: "Title (Arabic)", type: "text", half: true, dir: "rtl" },
+      { name: "location", label: "City / area", type: "text", help: "e.g. Nasr City, Cairo" },
+      { name: "text_en", label: "What we supplied (English)", type: "textarea", half: true, dir: "ltr" },
+      { name: "text_ar", label: "What we supplied (Arabic)", type: "textarea", half: true, dir: "rtl" },
+      { name: "sort_order", label: "Sort order", type: "number", half: true },
+      { name: "is_visible", label: "Visible", type: "boolean", half: true },
+    ],
+    schema: z.object({
+      image_url: z.string().trim().url().max(1000), title_en: z.string().trim().min(1).max(120), title_ar: optText,
+      location: optText, text_en: optText, text_ar: optText, sort_order: int.default(0), is_visible: z.coerce.boolean(),
+    }),
   },
   store_locations: {
     table: "store_locations", title: "Store branches", singular: "branch",

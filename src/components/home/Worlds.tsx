@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { ArrowUpRight } from "lucide-react";
 import { WorldLink } from "@/components/fx/Cinematic";
+import { DoorChips } from "./DoorChips";
 
 type Img = string | null;
 
@@ -10,11 +11,13 @@ type Img = string | null;
  * fixed width, so nothing re-wraps or slides into anything, and the photo is pinned
  * to the door's far edge, so widening reveals more of it instead of rescaling it.
  * Clinic setup sits below as a wide card with its photo.
+ * The whole door is a link (a layer under the copy); the year and category chips
+ * on top are links of their own, straight to that year or category.
  */
-export function Worlds({ studentImage, dentistImage, clinicImage, years, specialties, clinicCount }: {
+export function Worlds({ studentImage, dentistImage, clinicImage, years, dentistCats, clinicCount }: {
   studentImage: Img; dentistImage: Img; clinicImage: Img;
-  years: { number: number; name: string }[];
-  specialties: string[];
+  years: { slug: string; number: number; name: string }[];
+  dentistCats: { slug: string; name: string }[];
   clinicCount: number;
 }) {
   return (
@@ -30,7 +33,8 @@ export function Worlds({ studentImage, dentistImage, clinicImage, years, special
 
       <div className="flex flex-col gap-3 lg:h-[26rem] lg:flex-row" data-stagger>
         {/* students */}
-        <WorldLink world="students" href="/students" className={door + " bg-aqua"}>
+        <div className={door + " bg-aqua"}>
+          <WorldLink world="students" href="/students" className={cover} aria-label="Students — shop by academic year" />
           {studentImage && <DoorPhoto src={studentImage} />}
           {/* wash that keeps the copy readable: from below on phones, from the start side on desktop */}
           <span aria-hidden className="absolute inset-0 bg-[linear-gradient(0deg,#eef7f7_38%,rgb(238_247_247/0.7)_60%,transparent_85%)] lg:bg-[linear-gradient(90deg,#eef7f7_0%,#eef7f7_42%,rgb(238_247_247/0.7)_60%,transparent_82%)]" />
@@ -39,18 +43,14 @@ export function Worlds({ studentImage, dentistImage, clinicImage, years, special
             <span className="eyebrow">Journey 01 — Dental students</span>
             <p className="display mt-3 text-[clamp(2.6rem,5vw,4.4rem)] leading-[0.9] tracking-[-0.06em]">Students<span className="text-teal-strong">.</span></p>
             <p className="mt-2 text-sm text-ink/75 sm:text-base">Pick your year, then your subject — every tool on your list, with ready-made kits.</p>
-            <ul className="mt-4 flex flex-wrap gap-2">
-              {years.map((y) => (
-                <li key={y.number} className="grid size-11 place-items-center rounded-full border border-navy/15 bg-white/80 font-mono text-sm text-navy transition-colors duration-300 group-hover:border-navy/30">
-                  0{y.number}
-                </li>
-              ))}
-            </ul>
+            <DoorChips world="students" tone="light" round
+              items={years.map((y) => ({ href: `/students/${y.slug}`, label: `0${y.number}`, title: y.name }))} />
           </DoorCopy>
-        </WorldLink>
+        </div>
 
         {/* dentists */}
-        <WorldLink world="dentists" href="/dentists" className={door + " on-dark bg-navy-deep text-white"}>
+        <div className={door + " on-dark bg-navy-deep text-white"}>
+          <WorldLink world="dentists" href="/dentists" className={cover} aria-label="Dentists — professional supplies" />
           {dentistImage && <DoorPhoto src={dentistImage} />}
           <span aria-hidden className="absolute inset-0 bg-[linear-gradient(0deg,#022a52_40%,rgb(2_42_82/0.75)_62%,rgb(2_42_82/0.15)_90%)] lg:bg-[linear-gradient(90deg,#022a52_0%,#022a52_28%,rgb(2_42_82/0.8)_48%,rgb(2_42_82/0.1)_80%)]" />
           <Arrow className="bg-teal text-navy-deep" />
@@ -58,9 +58,10 @@ export function Worlds({ studentImage, dentistImage, clinicImage, years, special
             <span className="eyebrow">Journey 02 — Dentists & clinics</span>
             <p className="display mt-3 text-[clamp(2.6rem,5vw,4.4rem)] leading-[0.9] tracking-[-0.06em] text-white"><span className="text-teal">D</span>entists</p>
             <p className="mt-2 text-sm text-white/75 sm:text-base">Handpieces, endo, composites and equipment — organised by the work you do.</p>
-            <p className="mt-4 line-clamp-2 font-mono text-xs uppercase leading-6 tracking-[0.14em] text-white/55">{specialties.join(" · ")}</p>
+            <DoorChips world="dentists" tone="dark" first={4}
+              items={dentistCats.map((c) => ({ href: `/dentists?category=${encodeURIComponent(c.slug)}`, label: c.name }))} />
           </DoorCopy>
-        </WorldLink>
+        </div>
       </div>
 
       {/* clinic setup: a wide card, its photo filling the end half */}
@@ -90,9 +91,11 @@ export function Worlds({ studentImage, dentistImage, clinicImage, years, special
 
 // a door: tall card; on desktop it grows/shrinks with flex-grow (one transition, one easing)
 const door =
-  "group relative isolate flex min-h-[23rem] flex-col justify-end overflow-hidden rounded-[1.75rem] p-5 sm:min-h-[25rem] sm:p-7 " +
-  "transition-[flex-grow,transform] duration-[900ms] ease-[cubic-bezier(.22,1,.36,1)] active:scale-[0.99] " +
-  "lg:min-h-0 lg:flex-[1_1_0%] lg:hover:flex-[1.45_1_0%] lg:focus-visible:flex-[1.45_1_0%]";
+  "group relative isolate flex min-h-[23rem] flex-col justify-end overflow-hidden rounded-[1.75rem] p-5 max-lg:pt-24 sm:min-h-[25rem] sm:p-7 max-lg:sm:pt-28 " +
+  "transition-[flex-grow] duration-[900ms] ease-[cubic-bezier(.22,1,.36,1)] " +
+  "lg:min-h-0 lg:flex-[1_1_0%] lg:hover:flex-[1.45_1_0%] lg:focus-within:flex-[1.45_1_0%]";
+// the door's own link: covers the card, under the copy (which lets clicks through to it)
+const cover = "absolute inset-0 z-[1] rounded-[1.75rem]";
 
 /** The door's photo, full-bleed. On desktop it is as wide as the open door and pinned to the far edge. */
 function DoorPhoto({ src }: { src: string }) {
@@ -106,12 +109,12 @@ function DoorPhoto({ src }: { src: string }) {
 
 /** The copy keeps one width on desktop, so it never re-wraps while the door changes size. */
 function DoorCopy({ children }: { children: React.ReactNode }) {
-  return <div className="relative w-full lg:w-[25rem] lg:shrink-0">{children}</div>;
+  return <div className="pointer-events-none relative z-[2] w-full lg:w-[25rem] lg:shrink-0">{children}</div>;
 }
 
 function Arrow({ className }: { className: string }) {
   return (
-    <span className={"absolute end-5 top-5 grid size-12 place-items-center rounded-full transition-transform duration-500 group-hover:rotate-45 sm:end-7 sm:top-7 " + className}>
+    <span aria-hidden className={"pointer-events-none absolute end-5 top-5 z-[2] grid size-12 place-items-center rounded-full transition-transform duration-500 group-hover:rotate-45 sm:end-7 sm:top-7 " + className}>
       <ArrowUpRight className="size-5" />
     </span>
   );

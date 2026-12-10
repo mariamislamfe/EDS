@@ -96,7 +96,56 @@ export function PromoBanner({ banner, locale }: { banner: Banner; locale: Locale
   );
 }
 
-export function FeedbackWall({ items }: { items: Feedback[] }) {
+/** One feedback card: the screenshot/photo (or the quote) in the store's own frame. */
+export function FeedbackCard({ f, hidden = false }: { f: Feedback; hidden?: boolean }) {
+  return (
+    <figure className="group relative isolate flex h-full min-h-[17rem] flex-col overflow-hidden rounded-xl bg-[linear-gradient(160deg,#0a3a6b,#022a52_55%,#021c38)] p-4 text-white shadow-[0_40px_70px_-40px_rgb(2_28_56/0.8)] ring-1 ring-white/10 transition-transform duration-500 hover:-translate-y-1">
+      {/* the store mark as a watermark */}
+      <Image src="/brand/eds-mark.png" alt="" aria-hidden width={256} height={256}
+        className="pointer-events-none absolute -bottom-14 -end-14 -z-10 size-56 opacity-[0.07] grayscale invert" />
+      <span aria-hidden className="absolute -start-16 -top-16 -z-10 size-48 rounded-full bg-[radial-gradient(circle,rgb(101_194_199/0.35),transparent_65%)]" />
+
+      {/* branded header */}
+      <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white p-1">
+          <Image src="/brand/eds-mark.png" alt="" width={32} height={32} className="size-7" />
+        </span>
+        <span className="min-w-0 leading-tight">
+          <span className="block text-sm font-semibold">Al Esraa Dental Store</span>
+          <span className="block font-mono text-[0.6rem] uppercase tracking-[0.16em] text-teal">Customer message</span>
+        </span>
+      </div>
+
+      {/* the message */}
+      {f.image_url ? (
+        <span className="relative mt-3 block flex-1 overflow-hidden rounded-lg bg-white/5 ring-1 ring-white/10">
+          <Image src={f.image_url} alt={hidden ? "" : `Feedback${f.author ? ` from ${f.author}` : ""}`} fill sizes="304px"
+            className="object-cover object-top transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.03]" />
+        </span>
+      ) : (
+        <blockquote className="relative mt-4 flex flex-1 flex-col">
+          <span aria-hidden className="font-display text-6xl font-bold leading-[0.6] text-teal">“</span>
+          <span className="mt-3 rounded-lg rounded-tl-none bg-white/[0.08] px-4 py-3 text-[1.02rem] leading-relaxed text-white/90 ring-1 ring-white/10">
+            <span className="line-clamp-[7]">{f.quote}</span>
+          </span>
+        </blockquote>
+      )}
+
+      {/* who said it */}
+      <figcaption className="mt-4 flex items-center gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal font-semibold text-navy-deep">
+          {(f.author || "E").trim().charAt(0).toUpperCase()}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium">{f.author || "EDS customer"}</span>
+          {f.role_en && <span className="block truncate text-xs text-white/55">{f.role_en}</span>}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}
+
+export function FeedbackWall({ items, eyebrow = "Customer feedback" }: { items: Feedback[]; eyebrow?: string }) {
   if (!items.length) return null;
   // enough cards to fill wide screens before the loop repeats
   const loop = items.length < 6 ? Array.from({ length: Math.ceil(6 / items.length) }, () => items).flat() : items;
@@ -104,49 +153,7 @@ export function FeedbackWall({ items }: { items: Feedback[] }) {
     <ul className="flex shrink-0 gap-5 pe-5" aria-hidden={hidden || undefined}>
       {loop.map((f, i) => (
         <li key={`${hidden}-${f.id}-${i}`} className="w-[16.5rem] shrink-0 sm:w-[19rem]">
-          <figure className="group relative isolate flex h-full min-h-[17rem] flex-col overflow-hidden rounded-xl bg-[linear-gradient(160deg,#0a3a6b,#022a52_55%,#021c38)] p-4 text-white shadow-[0_40px_70px_-40px_rgb(2_28_56/0.8)] ring-1 ring-white/10 transition-transform duration-500 hover:-translate-y-1">
-            {/* the store mark as a watermark */}
-            <Image src="/brand/eds-mark.png" alt="" aria-hidden width={256} height={256}
-              className="pointer-events-none absolute -bottom-14 -end-14 -z-10 size-56 opacity-[0.07] grayscale invert" />
-            <span aria-hidden className="absolute -start-16 -top-16 -z-10 size-48 rounded-full bg-[radial-gradient(circle,rgb(101_194_199/0.35),transparent_65%)]" />
-
-            {/* branded header */}
-            <div className="flex items-center gap-2.5 border-b border-white/10 pb-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-white p-1">
-                <Image src="/brand/eds-mark.png" alt="" width={32} height={32} className="size-7" />
-              </span>
-              <span className="min-w-0 leading-tight">
-                <span className="block text-sm font-semibold">Al Esraa Dental Store</span>
-                <span className="block font-mono text-[0.6rem] uppercase tracking-[0.16em] text-teal">Customer message</span>
-              </span>
-            </div>
-
-            {/* the message */}
-            {f.image_url ? (
-              <span className="relative mt-3 block flex-1 overflow-hidden rounded-lg bg-white/5 ring-1 ring-white/10">
-                <Image src={f.image_url} alt={hidden ? "" : `Feedback${f.author ? ` from ${f.author}` : ""}`} fill sizes="304px"
-                  className="object-cover object-top transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.03]" />
-              </span>
-            ) : (
-              <blockquote className="relative mt-4 flex flex-1 flex-col">
-                <span aria-hidden className="font-display text-6xl font-bold leading-[0.6] text-teal">“</span>
-                <span className="mt-3 rounded-lg rounded-tl-none bg-white/[0.08] px-4 py-3 text-[1.02rem] leading-relaxed text-white/90 ring-1 ring-white/10">
-                  <span className="line-clamp-[7]">{f.quote}</span>
-                </span>
-              </blockquote>
-            )}
-
-            {/* who said it */}
-            <figcaption className="mt-4 flex items-center gap-3">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-teal font-semibold text-navy-deep">
-                {(f.author || "E").trim().charAt(0).toUpperCase()}
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{f.author || "EDS customer"}</span>
-                {f.role_en && <span className="block truncate text-xs text-white/55">{f.role_en}</span>}
-              </span>
-            </figcaption>
-          </figure>
+          <FeedbackCard f={f} hidden={hidden} />
         </li>
       ))}
     </ul>
@@ -155,7 +162,7 @@ export function FeedbackWall({ items }: { items: Feedback[] }) {
     <section className="overflow-hidden py-14 lg:py-20" aria-labelledby="feedback-title">
       <div className="container-x mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="eyebrow mb-3">Customer feedback</p>
+          <p className="eyebrow mb-3">{eyebrow}</p>
           <h2 id="feedback-title" className="display text-[clamp(1.9rem,3.6vw,3rem)] leading-[0.95]">
             Straight from <span className="accent text-teal-strong">our customers.</span>
           </h2>

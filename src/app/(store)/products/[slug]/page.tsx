@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getPairedProducts, getProduct, getProductReviews, getRelatedProducts } from "@/lib/catalog";
+import { getPairedProducts, getProduct, getProductFeedback, getProductReviews, getRelatedProducts } from "@/lib/catalog";
+import { FeedbackCard } from "@/components/home/Sections";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/env";
@@ -32,10 +33,11 @@ export default async function ProductPage({ params }: Props) {
   const [{ slug }, { t, locale }] = await Promise.all([params, getI18n()]);
   const product = await getProduct(decodeURIComponent(slug));
   if (!product) notFound();
-  const [relatedAll, paired, feedback] = await Promise.all([
+  const [relatedAll, paired, feedback, photos] = await Promise.all([
     getRelatedProducts(product.id, product.categories.map((c) => c.id)),
     getPairedProducts(product.id),
     getProductReviews(product.id).catch(() => ({ reviews: [], count: 0, average: null })),
+    getProductFeedback(product.id).catch(() => []),
   ]);
   const related = relatedAll.filter((r) => !paired.some((x) => x.id === r.id));
   const name = pick(locale, product.name_en, product.name_ar);
@@ -118,6 +120,22 @@ export default async function ProductPage({ params }: Props) {
         )}
 
         <ProductReviews reviews={feedback.reviews} count={feedback.count} average={feedback.average} />
+
+        {/* photos and messages from customers about this product (Admin → Homepage & banners → Customer feedback) */}
+        {photos.length > 0 && (
+          <section className="mt-16 border-t border-line pt-12" aria-labelledby="customer-photos">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="eyebrow mb-2">From our customers</p>
+                <h2 id="customer-photos" className="text-xl font-semibold">Photos &amp; feedback</h2>
+              </div>
+              <p className="text-sm text-muted"><span dir="ltr">{photos.length}</span> {photos.length === 1 ? "message" : "messages"}</p>
+            </div>
+            <ul className="scroll-rail -mx-4 auto-cols-[78%] gap-4 px-4 sm:-mx-6 sm:auto-cols-[18rem] sm:px-6 lg:mx-0 lg:px-0">
+              {photos.map((f) => <li key={f.id} className="h-[23rem]"><FeedbackCard f={f} /></li>)}
+            </ul>
+          </section>
+        )}
       </div>
 
       {paired.length > 0 && (

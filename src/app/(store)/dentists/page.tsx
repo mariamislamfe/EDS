@@ -1,63 +1,75 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
-import { browseProducts, getBanners, getBundles, getCategories, getSettings, getShowcase, getSpecialties, getTaxonomyCounts } from "@/lib/catalog";
+import { Suspense } from "react";
+import { browseProducts, getBanners, getDentistsTaxonomy, getSettings, getSpecialties } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
-import type { CatalogProduct } from "@/lib/types";
+import type { BrowseFilters } from "@/lib/types";
+import { withParams } from "@/lib/utils";
 import { BrandStrip } from "@/components/home/Sections";
-import { Shelves, type Shelf } from "@/components/commerce/Shelves";
-import { WorldLink } from "@/components/fx/Cinematic";
 import { MotionReady } from "@/components/fx/MotionLayer";
+import { CategoryStrip } from "@/components/catalog/CategoryStrip";
+import { Listing, type SearchParams, type SideNav } from "@/components/catalog/Listing";
+import { ListingSkeleton } from "@/components/catalog/ListingSkeleton";
+import { EmptyState } from "@/components/ui/Section";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const { t } = await getI18n();
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SearchParams> }): Promise<Metadata> {
+  const [{ t, locale }, sp] = await Promise.all([getI18n(), searchParams]);
+  const spec = typeof sp.specialty === "string" ? (await getSpecialties()).find((s) => s.slug === sp.specialty) : undefined;
+  if (spec) return { title: `${pick(locale, spec.name_en, spec.name_ar)} — ${t.nav.dentists}`, description: pick(locale, spec.description_en, spec.description_ar) || undefined };
   return { title: t.nav.dentists, description: t.dentists.heroText };
 }
 
-// clinic items first: products marked for students only go to the back of a shelf
-const forDentists = (list: CatalogProduct[]) => [...list.filter((p) => p.audience !== "student"), ...list.filter((p) => p.audience === "student")];
-
-export default async function DentistsPage() {
-  const { t, locale } = await getI18n();
-  const [specialties, categories, stats, facets, banners, clinic, settings, curated] = await Promise.all([
-    getSpecialties(), getCategories(), getTaxonomyCounts(),
-    browseProducts({ per_page: 1 }),
+/**
+ * Dentists: every product that isn't student-only, in one list. The specialty
+ * strip in the hero filters it in place (?specialty=), and the "Types" list
+ * beside it narrows to a category (?category=), like Restorative → Composites.
+ */
+export default async function DentistsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const [sp, { t, locale }] = await Promise.all([searchParams, getI18n()]);
+  const specialties = await getSpecialties();
+  const spec = typeof sp.specialty === "string" ? specialties.find((s) => s.slug === sp.specialty) ?? null : null;
+  const [tax, banners, settings, facets] = await Promise.all([
+    getDentistsTaxonomy(spec?.slug ?? null),
     getBanners("dentists_hero"),
-    getBundles({ kind: "clinic_setup", audience: "dentist" }),
     getSettings(),
-    getShowcase("dentists").catch(() => []),
+    browseProducts({ not_audience: "student", per_page: 1 }),
   ]);
   const banner = banners[0];
-  const page = settings.dentistsPage;
-  const clinicImage = page.clinic_image || settings.homeHero.clinic_image || "/home/door-clinic.webp";
-  // the headline's last word is the teal accent
-  const title = pick(locale, page.clinic_title_en, page.clinic_title_ar) || page.clinic_title_en;
-  const cut = title.trimEnd().lastIndexOf(" ");
-  const clinicTitle = cut > 0 ? { head: title.slice(0, cut + 1), last: title.slice(cut + 1) } : { head: "", last: title };
   const backdrop = banner?.image_url || settings.homeHero.dentist_image || "/home/door-dentists.webp";
   const brands = facets.facets.brands.sort((a, b) => b.count - a.count).slice(0, 16)
     .map((b) => ({ id: b.slug, slug: b.slug, name: b.name, logo_url: null, is_featured: false }));
 
-  // shelves: the sections built in the dashboard, or else every category with its best sellers
-  let shelves: Shelf[];
-  if (curated.length) {
-    shelves = curated.map((s) => ({ id: s.id, title: pick(locale, s.title_en, s.title_ar), products: s.products }));
-  } else {
-    const cats = categories
-      .filter((c) => !c.parent_id && (stats.category[c.slug]?.count ?? 0) > 0)
-      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-    const lists = await Promise.all(cats.map((c) => browseProducts({ category: c.slug, sort: "best", per_page: 12 })));
-    shelves = cats.map((c, i) => ({
-      id: c.slug, title: pick(locale, c.name_en, c.name_ar), href: `/categories/${c.slug}`,
-      count: stats.category[c.slug]?.count ?? 0, products: forDentists(lists[i].items).slice(0, 8),
-    }));
-  }
+  const tabs = specialties.map((s) => ({ slug: s.slug, name: pick(locale, s.name_en, s.name_ar), count: tax.specialties[s.slug] ?? 0 }));
+  const specName = spec ? pick(locale, spec.name_en, spec.name_ar) : null;
+
+  // the types: top-level categories switched on for Dentists (Admin → Categories), with their sub-categories under the open one
+  const cats = tax.categories;
+  const active = typeof sp.category === "string" ? cats.find((c) => c.slug === sp.category) ?? null : null;
+  const openParent = active?.parent_id ? cats.find((c) => c.id === active.parent_id) ?? null : active;
+  const base: Record<string, string> = spec ? { specialty: spec.slug } : {};
+  const side: SideNav = {
+    title: locale === "ar" ? "الأنواع" : "Types",
+    items: [
+      { label: specName ? (locale === "ar" ? `كل ${specName}` : `All ${specName}`) : (locale === "ar" ? "كل المنتجات" : "All products"), href: withParams("/dentists", {}, base), active: !active },
+      ...cats.filter((c) => !c.parent_id && c.products > 0 && c.show_for_dentists !== false).flatMap((c) => [
+        { label: pick(locale, c.name_en, c.name_ar), href: withParams("/dentists", {}, { ...base, category: c.slug }), count: c.products, active: active?.id === c.id },
+        ...(openParent?.id === c.id ? cats.filter((k) => k.parent_id === c.id && k.products > 0).map((k) => ({
+          label: pick(locale, k.name_en, k.name_ar), href: withParams("/dentists", {}, { ...base, category: k.slug }), count: k.products, active: active?.id === k.id, depth: 1,
+        })) : []),
+      ]),
+    ],
+  };
+  const fixed: BrowseFilters = { not_audience: "student", ...(spec ? { specialty: spec.slug } : {}), ...(active ? { category: active.slug } : {}) };
+  const keep: Record<string, string> = { ...base, ...(active ? { category: active.slug } : {}) };
+  const empty = spec && !tax.specialties[spec.slug];
+  const heading = active ? pick(locale, active.name_en, active.name_ar) : specName;
+  const description = spec && !active ? pick(locale, spec.description_en, spec.description_ar) : null;
 
   return (
     <>
-      <section className="on-dark relative isolate overflow-hidden bg-navy-deep text-white">
+      <section className="on-dark relative isolate overflow-hidden bg-navy-deep text-white -mt-16 lg:-mt-[4.75rem]">
         <div aria-hidden className="mm-grid-dark absolute inset-0" />
         {backdrop && (
           <>
@@ -69,59 +81,41 @@ export default async function DentistsPage() {
           </>
         )}
         <div aria-hidden className="absolute -right-40 top-10 size-[44rem] rounded-full bg-[radial-gradient(circle,rgb(101_194_199/0.2),transparent_65%)]" />
-        <div className="container-x relative flex min-h-[calc(80svh-4.75rem)] flex-col justify-end pb-12 pt-16 lg:pb-16">
-          <p className="eyebrow animate-rise text-white! [text-shadow:0_1px_8px_rgb(2_42_82/0.6)]">Journey 02 — For dentists & clinics</p>
-          <h1 className="display mt-4 whitespace-nowrap text-[clamp(4.4rem,19vw,17rem)] leading-[0.8] tracking-[-0.065em] text-white animate-rise [animation-delay:80ms]">
+        <div className="container-x relative flex min-h-[52svh] flex-col justify-end pb-8 pt-28 lg:pb-10 lg:pt-32">
+          <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+            <p className="eyebrow animate-rise text-white! [text-shadow:0_1px_8px_rgb(2_42_82/0.6)]">Journey 02 — For dentists</p>
+            <p className="hidden max-w-md text-end text-sm leading-relaxed text-white/70 animate-rise [animation-delay:200ms] lg:block">
+              {(banner && pick(locale, banner.subtitle_en, banner.subtitle_ar)) || t.dentists.heroText}
+            </p>
+          </div>
+          <h1 className="display mt-3 whitespace-nowrap text-[clamp(4rem,17vw,15rem)] leading-[0.8] tracking-[-0.065em] text-white animate-rise [animation-delay:80ms]">
             <span className="text-teal">D</span>entists
           </h1>
-          <div className="mt-10 grid gap-8 border-t border-white/15 pt-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
-            <div className="animate-rise [animation-delay:200ms]">
-              {banner && pick(locale, banner.title_en, banner.title_ar) && <p className="display mb-3 text-[clamp(1.5rem,2.6vw,2.2rem)] leading-tight text-white">{pick(locale, banner.title_en, banner.title_ar)}</p>}
-              <p className="max-w-xl text-lg leading-relaxed text-white/75">{(banner && pick(locale, banner.subtitle_en, banner.subtitle_ar)) || t.dentists.heroText}</p>
-            </div>
-            <ul className="flex flex-wrap gap-2 animate-rise [animation-delay:300ms] lg:justify-end">
-              {specialties.map((s) => (
-                <li key={s.id}>
-                  <Link href={`/dentists/${s.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-white/20 px-4 text-sm text-white/85 transition-colors hover:border-teal hover:text-teal">
-                    {pick(locale, s.name_en, s.name_ar)}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div className="mt-7 animate-rise [animation-delay:220ms]">
+            <CategoryStrip basePath="/dentists" items={tabs} active={spec?.slug ?? null} allLabel="All" tone="dark" label="Specialties"
+              href={(slug) => withParams("/dentists", {}, slug ? { specialty: slug } : {})} />
           </div>
         </div>
       </section>
 
-      {page.clinic_enabled && (
-        <section className="container-x pt-10 lg:pt-14">
-          <WorldLink world="clinic" href="/clinic-setup?for=dentist"
-            className="group relative isolate flex min-h-[22rem] flex-col justify-end overflow-hidden rounded-[2.5rem] border border-line bg-aqua p-7 sm:p-12 lg:min-h-[24rem] lg:justify-center">
-            <div aria-hidden className="mm-grid absolute inset-0 -z-20" />
-            {clinicImage && (
-              <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-52 overflow-hidden sm:h-60 lg:inset-y-0 lg:start-auto lg:end-0 lg:h-auto lg:w-[55%]">
-                <Image src={clinicImage} alt="" fill sizes="(min-width:1024px) 55vw, 100vw"
-                  className="object-cover transition-transform duration-[1.2s] ease-[var(--ease-out-soft)] group-hover:scale-[1.04]" />
-                <span className="absolute inset-0 bg-[linear-gradient(0deg,#eef7f7_0%,rgb(238_247_247/0.35)_40%,transparent_70%)] lg:bg-[linear-gradient(90deg,#eef7f7_0%,rgb(238_247_247/0.5)_20%,transparent_50%)] rtl:lg:bg-[linear-gradient(-90deg,#eef7f7_0%,rgb(238_247_247/0.5)_20%,transparent_50%)]" />
-              </span>
-            )}
-            <div className="relative max-w-xl">
-              <p className="eyebrow">{pick(locale, page.clinic_eyebrow_en, page.clinic_eyebrow_ar)}</p>
-              <p className="display mt-4 text-[clamp(2.2rem,5vw,4.4rem)] leading-[0.92]">
-                {clinicTitle.head}<span className="accent text-teal-strong">{clinicTitle.last}</span>
-              </p>
-              <p className="mt-4 max-w-lg text-muted">{pick(locale, page.clinic_text_en, page.clinic_text_ar)}</p>
-              <span className="mt-7 inline-flex items-center gap-3 text-lg font-medium text-navy">
-                Clinic setup{clinic.length ? <span className="text-sm font-normal text-muted">· {clinic.length} ready packages</span> : null}
-                <span className="grid size-12 place-items-center rounded-full bg-navy text-white transition-transform duration-500 group-hover:rotate-45"><ArrowUpRight className="size-5" /></span>
-              </span>
-            </div>
-          </WorldLink>
-        </section>
-      )}
-
-      <Shelves collapsible={page.collapse_categories} shelves={shelves} t={t} locale={locale} label="Categories"
-        title={<h2 className="display text-[clamp(2rem,4.4vw,3.6rem)] leading-[0.95]">Shop by <span className="accent text-teal-strong">category.</span></h2>} />
-
+      <section id="browse" aria-labelledby="browse-title" className="container-x scroll-mt-24 py-10 lg:py-14">
+        <div className="mb-8 border-b border-line pb-5">
+          <h2 id="browse-title" className="text-[clamp(1.8rem,3.4vw,2.8rem)] font-semibold leading-[1.02] tracking-[-0.04em] [overflow-wrap:anywhere]">
+            {heading ? <>{heading}{active && specName && <span className="text-muted"> · {specName}</span>}</> : (locale === "ar" ? "كل منتجات الأطباء" : "All dentist products")}
+          </h2>
+          {description && <p className="mt-2 max-w-2xl text-muted">{description}</p>}
+        </div>
+        {empty ? (
+          <EmptyState title={t.dentists.noSpecialtyProducts} text={t.students.noYearProductsHint}>
+            <Link href="/dentists" scroll={false} className="btn btn-primary btn-sm">{locale === "ar" ? "كل المنتجات" : "All products"}</Link>
+          </EmptyState>
+        ) : (
+          <Suspense key={JSON.stringify(sp)} fallback={<ListingSkeleton />}>
+            <Listing basePath="/dentists" searchParams={sp} fixed={fixed} keep={keep} side={side}
+              hide={["audience", "year", "specialty", "category"]} t={t} locale={locale} />
+          </Suspense>
+        )}
+      </section>
 
       <BrandStrip brands={brands} title={t.dentists.featuredBrands} />
       <MotionReady />

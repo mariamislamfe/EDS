@@ -3,7 +3,13 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
-/** Sticky bar that hides while scrolling down and returns on scroll up. */
+/** Pages whose first section is a dark hero that runs up under the header. */
+const DARK_TOP = (path: string) => path === "/" || path === "/about" || path === "/clinic-setup" || path === "/dentists";
+
+/**
+ * Sticky header that hides while scrolling down and returns on scroll up. It is
+ * never a solid bar: over a dark hero it is white ink, elsewhere glass capsules.
+ */
 export function HeaderShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [hidden, setHidden] = useState(false);
@@ -29,9 +35,7 @@ export function HeaderShell({ children }: { children: React.ReactNode }) {
       className={cn(
         "sticky top-0 z-50 transition-[transform,background-color,border-color,box-shadow] duration-500 ease-[var(--ease-out-soft)] will-change-transform",
         hidden && "-translate-y-full",
-        // never a solid bar: over the home hero it is bare white ink; elsewhere the
-        // logo, nav and actions float as glass capsules over whatever is behind
-        pathname === "/" && !scrolled ? "hdr-over" : "hdr-float",
+        DARK_TOP(pathname) && !scrolled ? "hdr-over" : "hdr-float",
       )}
     >
       {children}

@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils";
 
 type Opt = { value: string; label: string };
 
-export function FilterPanel({ facets, categories, years, specialties, locked = [], total }: {
+export function FilterPanel({ facets, categories, years, specialties, locked = [], total, lead }: {
+  lead?: React.ReactNode;
   facets: BrowseResult["facets"];
   categories: Opt[];
   years: Opt[];
@@ -107,6 +108,7 @@ export function FilterPanel({ facets, categories, years, specialties, locked = [
   return (
     <>
       <aside className="sticky top-24 hidden max-h-[calc(100dvh-7rem)] overflow-y-auto pb-8 pe-2 lg:block" aria-label={t.common.filters}>
+        {lead && <div className="mb-8">{lead}</div>}
         {panel}
       </aside>
       <button type="button" onClick={() => setSheet(true)} className="btn btn-ghost btn-sm lg:hidden">

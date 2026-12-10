@@ -13,7 +13,7 @@ import { QuickViewHost } from "@/components/commerce/QuickViewHost";
 import { SetupNotice } from "@/components/ui/SetupNotice";
 import { MotionLayer } from "@/components/fx/MotionLayer";
 import { CinematicHost } from "@/components/fx/Cinematic";
-import { AssistantLauncher } from "@/components/assistant/Assistant";
+import { ListLauncher } from "@/components/layout/ListLauncher";
 import { BackToTop } from "@/components/layout/BackToTop";
 import { MetaPixel } from "@/components/analytics/MetaPixel";
 import "@/styles/globals.css";
@@ -52,7 +52,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           <MotionLayer />
           <CinematicHost />
           <BackToTop />
-          {isConfigured && <AssistantLauncher />}
+          {isConfigured && <ListLauncher />}
           {pixelIds.length > 0 && (
             <Suspense fallback={null}>
               <MetaPixel ids={pixelIds} />

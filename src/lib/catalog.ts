@@ -109,6 +109,71 @@ export const getSpecialties = cached("specialties", async (): Promise<Taxon[]> =
 export const getBrands = cached("brands", async (): Promise<Brand[]> =>
   q<Brand>(`select * from brands order by sort_order, name`));
 
+/**
+ * Every visible category with the number of published products in it (its
+ * sub-categories included), optionally only counting one academic year's
+ * student products. Drives the category strips and the sub-category lists.
+ */
+export type CategoryCount = Category & { products: number };
+export const getCategoryCounts = cached("category-counts", async (yearSlug: string | null = null): Promise<CategoryCount[]> =>
+  q<CategoryCount>(
+    `with recursive closure(anc, des) as (
+       select id, id from categories where is_visible
+       union all
+       select cl.anc, c.id from closure cl join categories c on c.parent_id = cl.des and c.is_visible
+     ), memb as (
+       select product_id, category_id from product_categories
+       union
+       select id, primary_category_id from products where primary_category_id is not null
+     ), scoped as (
+       select p.id from products p
+        where p.is_published
+          and ($1::text is null or (p.audience in ('student', 'both') and exists (
+                select 1 from product_years py join academic_years y on y.id = py.year_id
+                 where py.product_id = p.id and y.slug = $1)))
+     )
+     select c.*, (select count(distinct m.product_id) from closure cl
+                    join memb m on m.category_id = cl.des join scoped s on s.id = m.product_id
+                   where cl.anc = c.id)::int as products
+       from categories c where c.is_visible order by c.sort_order, c.name_en`, [yearSlug]));
+
+/**
+ * The Dentists page: every published product except the student-only ones.
+ * `specialties`: how many of them each specialty has (its tab in the strip);
+ * `categories`: every visible category with how many of them it holds, within
+ * the picked specialty if there is one (the "Types" list beside the products).
+ */
+export const getDentistsTaxonomy = cached("dentists-taxonomy", async (specialty: string | null = null) => {
+  const [specialties, categories] = await Promise.all([
+    q<{ slug: string; products: number }>(
+      `select s.slug, count(distinct p.id)::int as products
+         from specialties s
+         left join product_specialties ps on ps.specialty_id = s.id
+         left join products p on p.id = ps.product_id and p.is_published and p.audience <> 'student'
+        where s.is_visible group by s.slug`),
+    q<CategoryCount>(
+      `with recursive closure(anc, des) as (
+         select id, id from categories where is_visible
+         union all
+         select cl.anc, c.id from closure cl join categories c on c.parent_id = cl.des and c.is_visible
+       ), memb as (
+         select product_id, category_id from product_categories
+         union
+         select id, primary_category_id from products where primary_category_id is not null
+       ), scoped as (
+         select p.id from products p
+          where p.is_published and p.audience <> 'student'
+            and ($1::text is null or exists (select 1 from product_specialties ps join specialties s on s.id = ps.specialty_id
+                                              where ps.product_id = p.id and s.slug = $1))
+       )
+       select c.*, (select count(distinct m.product_id) from closure cl
+                      join memb m on m.category_id = cl.des join scoped s on s.id = m.product_id
+                     where cl.anc = c.id)::int as products
+         from categories c where c.is_visible order by c.sort_order, c.name_en`, [specialty]),
+  ]);
+  return { specialties: Object.fromEntries(specialties.map((s) => [s.slug, s.products])) as Record<string, number>, categories };
+});
+
 export type TaxStat = { count: number; covers: string[] };
 export const getTaxonomyCounts = cached("tax-counts", async () => {
   const rows = await q<{ kind: string; slug: string; products: number; covers: string[] | null }>(`select * from taxonomy_counts`);
@@ -203,8 +268,22 @@ export const getBanners = cached("banners", async (placement: string): Promise<B
       order by sort_order`, [placement]));
 
 export type Feedback = { id: string; author: string | null; role_en: string | null; role_ar: string | null; quote: string | null; image_url: string | null };
+/** The homepage wall: visible feedback not limited to its product's page. */
 export const getTestimonials = cached("testimonials", async (): Promise<Feedback[]> =>
-  q<Feedback>(`select id, author, role_en, role_ar, quote, image_url from testimonials where is_visible order by sort_order`));
+  q<Feedback>(`select id, author, role_en, role_ar, quote, image_url from testimonials where is_visible and show_on_home order by sort_order`));
+
+/** Feedback photos/messages linked to one product (Admin → Homepage & banners → Customer feedback). */
+export const getProductFeedback = cached("product-feedback", async (productId: string): Promise<Feedback[]> =>
+  q<Feedback>(`select id, author, role_en, role_ar, quote, image_url from testimonials where is_visible and product_id = $1 order by sort_order limit 24`, [productId]));
+
+/** Feedback switched on for the Setup your clinic page (Admin → Homepage & banners → Customer feedback). */
+export const getClinicFeedback = cached("clinic-feedback", async (): Promise<Feedback[]> =>
+  q<Feedback>(`select id, author, role_en, role_ar, quote, image_url from testimonials where is_visible and show_on_clinic order by sort_order limit 24`));
+
+export type ClinicProject = { id: string; title_en: string; title_ar: string | null; location: string | null; text_en: string | null; text_ar: string | null; image_url: string };
+/** Clinics EDS has equipped (Admin → Setup your clinic). */
+export const getClinicProjects = cached("clinic-projects", async (): Promise<ClinicProject[]> =>
+  q<ClinicProject>(`select id, title_en, title_ar, location, text_en, text_ar, image_url from clinic_projects where is_visible order by sort_order, created_at desc`));
 
 export const getGovernorates = cached("governorates", async () =>
   q<{ id: string; name_en: string; name_ar: string; shipping_fee: number | null }>(

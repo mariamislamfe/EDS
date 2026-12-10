@@ -4,7 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { getCleanBackgrounds, getCutouts, rememberBackgrounds, rememberCutouts } from "@/lib/image-background-store";
 import { MotionReady } from "@/components/fx/MotionLayer";
 import {
-  browseProducts, getBanners, getBundles, getCategories, getGovernorates, getSettings, getSpecialties, getStoreLocations, getTaxonomyCounts, getTestimonials, getYears,
+  browseProducts, getBanners, getBundles, getCategories, getGovernorates, getSettings, getStoreLocations, getTaxonomyCounts, getTestimonials, getYears,
 } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
@@ -22,8 +22,8 @@ const photoFirst = (list: CatalogProduct[]) => [...withImage(list), ...list.filt
 
 export default async function HomePage() {
   const { t } = await getI18n();
-  const [settings, years, stats, categories, specialties, clinicBundles, studentPicks, best, newest, sale, promos, slides, feedback, facets, locations] = await Promise.all([
-    getSettings(), getYears(), getTaxonomyCounts(), getCategories(), getSpecialties(), getBundles({ kind: "clinic_setup" }),
+  const [settings, years, stats, categories, clinicBundles, studentPicks, best, newest, sale, promos, slides, feedback, facets, locations] = await Promise.all([
+    getSettings(), getYears(), getTaxonomyCounts(), getCategories(), getBundles({ kind: "clinic_setup" }),
     browseProducts({ audience: "student", sort: "featured", per_page: 12 }),
     browseProducts({ sort: "best", per_page: 12 }),
     browseProducts({ sort: "newest", per_page: 12 }),
@@ -109,8 +109,10 @@ export default async function HomePage() {
         studentImage={hh.student_image || "/home/door-students.webp"}
         dentistImage={hh.dentist_image || "/home/door-dentists.webp"}
         clinicImage={hh.clinic_image || "/home/door-clinic.webp"}
-        years={years.map((y) => ({ number: y.number, name: pick("en", y.name_en, y.name_ar) }))}
-        specialties={specialties.map((s) => pick("en", s.name_en, s.name_ar))}
+        years={years.map((y) => ({ slug: y.slug, number: y.number, name: pick("en", y.name_en, y.name_ar) }))}
+        dentistCats={categories
+          .filter((c) => !c.parent_id && c.show_for_dentists !== false && (stats.category[c.slug]?.count ?? 0) > 0)
+          .map((c) => ({ slug: c.slug, name: pick("en", c.name_en, c.name_ar) }))}
         clinicCount={clinicBundles.length}
       />
 

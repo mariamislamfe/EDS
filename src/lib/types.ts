@@ -68,6 +68,8 @@ export interface Category extends Taxon {
   parent_id: string | null;
   is_visible: boolean;
   show_on_home: boolean;
+  show_for_dentists: boolean;
+  in_clinic_setup: boolean;
 }
 
 export interface Brand {
@@ -136,6 +138,8 @@ export interface BrowseFilters {
   specialty?: string;
   subject?: string;
   audience?: "student" | "dentist";
+  /** leave out products meant only for this audience */
+  not_audience?: "student" | "dentist";
   min_price?: string;
   max_price?: string;
   in_stock?: boolean;

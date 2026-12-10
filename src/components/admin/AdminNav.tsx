@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BadgePercent, Boxes, ExternalLink, GraduationCap, LayoutDashboard, Layers, Menu, Package, PanelsTopLeft,
-  LogOut, Settings, ShoppingCart, Star, Stethoscope, Tag, X, LayoutList,
+  LogOut, Settings, ShoppingCart, Star, Stethoscope, Tag, X, LayoutList, ListChecks, Armchair,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -27,8 +27,10 @@ const GROUPS = [
   ] },
   { label: "Website", items: [
     { href: "/admin/content", label: "Homepage & banners", icon: PanelsTopLeft },
-    { href: "/admin/page-sections", label: "Students & Dentists pages", icon: LayoutList },
+    { href: "/admin/page-sections", label: "Students page", icon: LayoutList },
+    { href: "/admin/clinic-setup", label: "Setup your clinic", icon: Armchair },
     { href: "/admin/promotions", label: "Offers & coupons", icon: BadgePercent },
+    { href: "/admin/list-helper", label: "List helper", icon: ListChecks },
   ] },
   { label: "Store", items: [
     { href: "/admin/settings", label: "Settings & team", icon: Settings },

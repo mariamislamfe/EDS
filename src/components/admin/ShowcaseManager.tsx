@@ -22,9 +22,10 @@ const move = <T,>(list: T[], i: number, d: -1 | 1) => {
  * Sections of the Students / Dentists pages: a heading with hand-picked products
  * under it. Arrange sections and products with the arrows, then save the page.
  */
-export function ShowcaseManager({ students, dentists }: { students: ShowcaseRow[]; dentists: ShowcaseRow[] }) {
+export function ShowcaseManager({ students, dentists }: { students: ShowcaseRow[]; dentists?: ShowcaseRow[] }) {
   const [world, setWorld] = useState<World>("students");
-  const [data, setData] = useState<Record<World, ShowcaseRow[]>>({ students, dentists });
+  const [data, setData] = useState<Record<World, ShowcaseRow[]>>({ students, dentists: dentists ?? [] });
+  const worlds: World[] = dentists ? ["students", "dentists"] : ["students"];
   const [dirty, setDirty] = useState(false);
   const [pending, start] = useTransition();
   const toast = useToast();
@@ -45,8 +46,8 @@ export function ShowcaseManager({ students, dentists }: { students: ShowcaseRow[
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-full bg-cloud p-1" role="tablist" aria-label="Page">
-          {(["students", "dentists"] as const).map((w) => (
+        <div className={cn("inline-flex rounded-full bg-cloud p-1", worlds.length < 2 && "invisible")} role="tablist" aria-label="Page">
+          {worlds.map((w) => (
             <button key={w} type="button" role="tab" aria-selected={world === w}
               onClick={() => { if (dirty && !confirm("You have unsaved changes on this page. Switch anyway?")) return; setDirty(false); setWorld(w); }}
               className={cn("h-10 rounded-full px-5 text-sm", world === w ? "bg-navy text-white" : "text-ink")}>

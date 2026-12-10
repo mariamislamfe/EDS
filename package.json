@@ -12,7 +12,8 @@
     "db:verify": "tsx scripts/verify-sql.ts",
     "import:products": "tsx scripts/import-products.ts",
     "images:backgrounds": "tsx scripts/check-image-backgrounds.ts",
-    "reset-admin-password": "tsx scripts/reset-admin-password.ts"
+    "reset-admin-password": "tsx scripts/reset-admin-password.ts",
+    "images:mirror": "tsx scripts/mirror-images.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -24,6 +25,7 @@
     "react-dom": "19.1.0",
     "sanitize-html": "^2.18.2",
     "sharp": "^0.35.5",
+    "tesseract.js": "^7.0.0",
     "three": "^0.170.0",
     "zod": "^4.6.7"
   },

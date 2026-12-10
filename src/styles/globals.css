@@ -302,40 +302,48 @@
 }
 .hero-photo.is-on { opacity: 1; }
 
-/* header floating over the home hero: white ink until scrolled or a menu opens */
-.hdr-over:has([aria-expanded="true"]) { background: #fff; border-color: var(--color-line); }
-.hdr-over:not(:has([aria-expanded="true"])) { color: #fff; }
-.hdr-over:not(:has([aria-expanded="true"])) :is(a, button) { color: rgb(255 255 255 / .88); }
-.hdr-over:not(:has([aria-expanded="true"])) :is(a, button):hover { color: #fff; }
-.hdr-over:not(:has([aria-expanded="true"])) .display { color: #fff; }
-.hdr-over:not(:has([aria-expanded="true"])) .text-muted { color: rgb(255 255 255 / .65); }
-.hdr-over:not(:has([aria-expanded="true"])) .hdr-search label { border-color: rgb(255 255 255 / .25); background: rgb(255 255 255 / .1); backdrop-filter: blur(12px); }
-.hdr-over:not(:has([aria-expanded="true"])) .hdr-search :is(input, svg) { color: #fff; }
-.hdr-over:not(:has([aria-expanded="true"])) .hdr-search input::placeholder { color: rgb(255 255 255 / .7); }
-.hdr-over:not(:has([aria-expanded="true"])) .hover\:bg-cloud:hover { background: rgb(255 255 255 / .12); }
-.hdr-over:not(:has([aria-expanded="true"])) .bg-aqua-2 { background: rgb(255 255 255 / .14); }
-.hdr-over:not(:has([aria-expanded="true"])) .bg-teal-strong { background: var(--color-teal); }
-/* scrolled / inner pages: no bar, just glass capsules */
+/* header over a dark hero (home, dentists, clinic setup, about): never a bar, white ink,
+   and it stays that way while a menu is open (the menus are dark glass of their own) */
+.hdr-over { color: #fff; }
+.hdr-over :is(a, button):not(.mega-glass *) { color: rgb(255 255 255 / .88); }
+.hdr-over :is(a, button):not(.mega-glass *):hover { color: #fff; }
+.hdr-over .display:not(.mega-glass *) { color: #fff; }
+.hdr-over .text-muted:not(.mega-glass *) { color: rgb(255 255 255 / .65); }
+.hdr-over .hdr-search label { border-color: rgb(255 255 255 / .25); background: rgb(255 255 255 / .1); backdrop-filter: blur(12px); }
+.hdr-over .hdr-search :is(input, svg) { color: #fff; }
+.hdr-over .hdr-search input::placeholder { color: rgb(255 255 255 / .7); }
+.hdr-over .hover\:bg-cloud:hover { background: rgb(255 255 255 / .12); }
+.hdr-over .bg-aqua-2 { background: rgb(255 255 255 / .14); }
+.hdr-over .bg-teal-strong { background: var(--color-teal); }
+.hdr-over .nav-pill {
+  height: 2.9rem; align-self: center; padding-inline: .3rem; border-radius: 999px;
+  background: rgb(255 255 255 / .08); border: 1px solid rgb(255 255 255 / .14);
+  backdrop-filter: blur(16px);
+}
+/* scrolled / light pages: no bar, just see-through glass capsules */
 .hdr-float .hdr-cap, .hdr-float .nav-pill {
-  background: rgb(255 255 255 / .74);
-  border: 1px solid rgb(255 255 255 / .7);
-  box-shadow: 0 12px 32px -20px rgb(2 42 82 / .5), inset 0 1px 0 rgb(255 255 255 / .6);
-  backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  background: rgb(255 255 255 / .55);
+  border: 1px solid rgb(255 255 255 / .6);
+  box-shadow: 0 12px 32px -20px rgb(2 42 82 / .45), inset 0 1px 0 rgb(255 255 255 / .5);
+  backdrop-filter: blur(22px) saturate(1.6);
 }
 .hdr-float .nav-pill { height: 2.9rem; align-self: center; padding-inline: .3rem; border-radius: 999px; }
 .hdr-float a.hdr-cap { padding: .3rem 1rem .3rem .3rem; }
 .hdr-float div.hdr-cap { padding: .25rem; }
 .hdr-float .hdr-search label { border-color: transparent; background: rgb(2 42 82 / .05); }
+.hdr-over a.hdr-cap { padding: .3rem 1rem .3rem .3rem; }
 
-/* pill shape is constant while over the hero (the hover pill is measured against it); only the glass changes */
-.hdr-over .nav-pill {
-  height: 2.9rem; align-self: center; padding-inline: .3rem; border-radius: 999px;
-  border: 1px solid var(--color-line); background: var(--color-cloud);
+/* write only `backdrop-filter` in hand-written rules: with the -webkit- copy next to it the minifier
+   keeps just the prefixed one, which Chrome ignores (the glass then shows no blur) */
+/* the nav's menus: a floating card of dark glass, never a white sheet */
+.mega-glass {
+  color: #fff;
+  background: linear-gradient(160deg, rgb(4 61 116 / .78), rgb(2 28 56 / .86));
+  border: 1px solid rgb(255 255 255 / .12);
+  box-shadow: 0 40px 90px -40px rgb(2 28 56 / .8), inset 0 1px 0 rgb(255 255 255 / .1);
+  backdrop-filter: blur(26px) saturate(1.5);
 }
-.hdr-over:not(:has([aria-expanded="true"])) .nav-pill {
-  background: rgb(255 255 255 / .08); border-color: rgb(255 255 255 / .14);
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-}
+
 .spot-progress { transform: scaleX(0); }
 .spot-progress.is-on { animation: hero-progress var(--slide-ms, 5500ms) linear both; }
 .spot-progress.is-full { transform: scaleX(1); }

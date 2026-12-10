@@ -32,7 +32,7 @@ export function BrandFan({ brands }: { brands: FanBrand[] }) {
             <Link href={`/brands/${b.slug}`}
               className="fan-card group flex aspect-[3/4] w-[7.75rem] flex-col rounded-2xl p-3 shadow-[0_34px_60px_-34px_rgb(2_28_56/0.75)] ring-1 ring-black/5 transition-[transform,box-shadow] duration-700 ease-[var(--ease-out-soft)] hover:shadow-[0_50px_80px_-36px_rgb(2_28_56/0.85)] sm:w-[13.5rem] sm:p-4"
               style={{ background: style.bg, ["--o" as string]: off, ["--a" as string]: Math.abs(off) }}>
-              <span className={cn("flex items-center justify-between font-mono text-[0.6rem] uppercase tracking-[0.16em]", style.dark ? "text-white/75" : "text-teal-strong")}>
+              <span className={cn("flex items-center justify-between text-[0.74rem] font-medium tracking-[-0.01em]", style.dark ? "text-white/75" : "text-teal-strong")}>
                 <span>{b.count} products</span>
                 <ArrowUpRight className="size-4 transition-transform duration-500 group-hover:rotate-45" />
               </span>
@@ -42,7 +42,7 @@ export function BrandFan({ brands }: { brands: FanBrand[] }) {
                     className="object-contain p-[12%] transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.07]" />
                 )}
               </span>
-              <span className={cn("mt-3 block truncate text-lg font-semibold leading-none tracking-[-0.02em] sm:text-2xl", style.dark ? "text-white" : "text-navy-deep")}>{b.name}</span>
+              <span className={cn("mt-3 block truncate text-lg font-semibold leading-none tracking-[-0.045em] sm:text-[1.65rem]", style.dark ? "text-white" : "text-navy-deep")}>{b.name}</span>
               {b.product && <span className={cn("mt-1 block truncate text-[0.7rem] sm:text-xs", style.dark ? "text-white/60" : "text-muted")}>{b.product.name}</span>}
             </Link>
           </li>

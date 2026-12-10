@@ -1,7 +1,16 @@
 import { ScrollToTop } from "@/components/layout/ScrollToTop";
 
-export default function Loading() {
+/**
+ * Skeleton shown while a data-heavy page (product, category, shop…) loads.
+ * Used by those routes' loading.tsx only — NOT for the whole store: a store-wide
+ * loading.tsx makes every page arrive as a skeleton with its real content hidden
+ * until React's scripts run, which held the first paint back by ~2 s on phones.
+ */
+export function PageSkeleton({ darkHero = false }: { darkHero?: boolean }) {
   return (
+    <>
+    {/* pages whose dark hero runs up under the header: same pull-up, so nothing jumps when it arrives */}
+    {darkHero && <div aria-hidden className="-mt-16 h-[22rem] bg-navy-deep lg:-mt-[4.75rem] lg:h-[26rem]" />}
     <div className="container-x min-h-[100svh] py-10" aria-busy="true">
       <ScrollToTop />
       <div className="skeleton h-4 w-40" />
@@ -16,5 +25,6 @@ export default function Loading() {
         ))}
       </div>
     </div>
+    </>
   );
 }

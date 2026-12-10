@@ -1,7 +1,7 @@
 "use server";
 import { cookies, headers } from "next/headers";
 import { z } from "zod";
-import { one } from "@/lib/db";
+import { one, tx } from "@/lib/db";
 import { getProduct, getProductsByIds, searchSuggestions } from "@/lib/catalog";
 import { LOCALE_COOKIE, isLocale } from "@/lib/i18n";
 import { getCustomer } from "@/lib/customer/auth";
@@ -57,6 +57,8 @@ export async function quoteCart(input: { items: unknown; coupon?: string | null;
 }
 
 const checkoutSchema = z.object({
+  /** one random key per checkout attempt: the same key twice returns the first order instead of a second one */
+  idempotency_key: z.string().uuid().optional(),
   items: cartItems.min(1),
   payment_method: z.string().min(1).max(40),
   coupon_code: z.string().max(40).nullish(),
@@ -97,12 +99,22 @@ export async function placeOrder(input: unknown): Promise<{ ok: true; id: string
   const h = await headers();
   const ip = (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim();
   if (tooManyOrders(ip)) return { ok: false, error: "rate_limited" };
-  const order = parsed.data;
+  const { idempotency_key: key, ...order } = parsed.data;
   const me = await getCustomer();
   try {
-    const row = await one<{ o: { id: string; access_token: string; order_number: string } }>(
-      `select public.place_order($1::jsonb, null) as o`, [JSON.stringify(order)]);
-    const r = row!.o;
+    type Placed = { id: string; access_token: string; order_number: string };
+    const r = await tx(async (c): Promise<Placed & { repeat?: boolean }> => {
+      if (key) {
+        // requests with the same key wait for each other here, so only one of them can create the order
+        await c.query(`select pg_advisory_xact_lock(hashtext($1))`, [key]);
+        const prev = (await c.query<Placed>(`select id, access_token, order_number from orders where idempotency_key = $1`, [key])).rows[0];
+        if (prev) return { ...prev, repeat: true };
+      }
+      const placed = (await c.query<{ o: Placed }>(`select public.place_order($1::jsonb, null) as o`, [JSON.stringify(order)])).rows[0].o;
+      if (key) await c.query(`update orders set idempotency_key = $1 where id = $2`, [key, placed.id]);
+      return placed;
+    });
+    if (r.repeat) return { ok: true, id: r.id, token: r.access_token, number: r.order_number, account: Boolean(me) };
     const customerId = me?.id ?? null;
     if (customerId) {
       await one(`update orders set customer_id = $1 where id = $2`, [customerId, r.id]);

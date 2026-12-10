@@ -1,6 +1,7 @@
 "use server";
 import { after } from "next/server";
 import sanitizeHtml from "sanitize-html";
+import sharp from "sharp";
 import { z } from "zod";
 import { rememberBackgrounds } from "@/lib/image-background-store";
 import { requireAdmin, requireStaff } from "./auth";
@@ -238,12 +239,32 @@ export async function uploadMedia(form: FormData): Promise<{ ok: true; url: stri
   const file = form.get("file");
   const folder = String(form.get("folder") ?? "uploads").replace(/[^a-z0-9-]/gi, "").slice(0, 30) || "uploads";
   if (!(file instanceof File)) return { ok: false, error: "No file" };
-  if (!/^image\/(png|jpe?g|webp|avif|gif)$/.test(file.type)) return { ok: false, error: "Choose a PNG, JPG, WebP, AVIF or GIF image" };
   if (file.size > 8 * 1024 * 1024) return { ok: false, error: "Images must be under 8 MB" };
-  const ext = file.type.split("/")[1].replace("jpeg", "jpg");
-  const key = `${folder}/${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
+  // Trust the bytes, not the file name or the type the browser claims: sharp reads the real format.
+  const input = Buffer.from(await file.arrayBuffer());
+  let meta: import("sharp").Metadata;
   try {
-    const url = await putObject(key, new Uint8Array(await file.arrayBuffer()), file.type);
+    meta = await sharp(input, { limitInputPixels: 80_000_000 }).metadata();
+  } catch {
+    return { ok: false, error: "That file isn't an image we can read. Choose a JPG, PNG, WebP, AVIF or GIF." };
+  }
+  if (!meta.format || !["jpeg", "png", "webp", "avif", "gif", "heif"].includes(meta.format)) {
+    return { ok: false, error: "Choose a JPG, PNG, WebP, AVIF or GIF image." }; // SVG and others refused: they can carry scripts
+  }
+  // The storefront never serves the original: every upload becomes a WebP of at most 2000 px.
+  let body: Buffer;
+  try {
+    body = await sharp(input, { animated: meta.format === "gif" || meta.format === "webp", limitInputPixels: 80_000_000 })
+      .rotate()
+      .resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 80, effort: 5 })
+      .toBuffer();
+  } catch {
+    return { ok: false, error: "We couldn't process that image — try saving it as JPG and upload again." };
+  }
+  const key = `${folder}/${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.webp`;
+  try {
+    const url = await putObject(key, new Uint8Array(body), "image/webp");
     return { ok: true, url };
   } catch (e) {
     return { ok: false, error: (e as Error).message };

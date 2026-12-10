@@ -39,7 +39,7 @@ export default async function StudentsPage() {
   return (
     <>
       {/* ---------- title card ---------- */}
-      <section className="relative isolate overflow-hidden bg-aqua">
+      <section className="relative isolate overflow-hidden bg-aqua -mt-16 lg:-mt-[4.75rem]">
         <div aria-hidden className="mm-grid absolute inset-0 opacity-40" />
         {backdrop && (
           <>
@@ -48,7 +48,7 @@ export default async function StudentsPage() {
             <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,#eef7f7_16%,rgb(238_247_247/0.7)_42%,rgb(238_247_247/0.05)_100%)]" />
           </>
         )}
-        <div className="container-x relative flex min-h-[calc(88svh-4.75rem)] flex-col justify-end pb-12 pt-16 lg:pb-16">
+        <div className="container-x relative flex min-h-[88svh] flex-col justify-end pb-12 pt-28 lg:pb-16 lg:pt-32">
           <p className="eyebrow animate-rise">Journey 01 — For dental students</p>
           <h1 className="display mt-4 whitespace-nowrap text-[clamp(5rem,19vw,17rem)] leading-[0.8] tracking-[-0.065em] animate-rise [animation-delay:80ms]" data-drift="-8">
             Students<span className="accent text-teal-strong">.</span>
@@ -60,7 +60,7 @@ export default async function StudentsPage() {
             </div>
             <div className="flex flex-wrap gap-3 animate-rise [animation-delay:300ms] lg:justify-end">
               <a href="#years" className="btn btn-primary btn-lg">Pick your year <ArrowDown className="size-4" /></a>
-              <button type="button" data-open-assistant className="btn btn-ghost btn-lg"><Sparkles className="size-4 text-teal-strong" /> Check my university list</button>
+              <Link href="/list-check" className="btn btn-ghost btn-lg"><Sparkles className="size-4 text-teal-strong" /> Check my university list</Link>
             </div>
           </div>
           <dl className="mt-10 grid max-w-xl grid-cols-3 font-mono text-xs uppercase tracking-[0.12em] text-muted animate-rise [animation-delay:380ms]">
@@ -109,7 +109,7 @@ export default async function StudentsPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-[2rem] bg-mist p-8 sm:p-10">
           <p className="max-w-xl font-display text-xl font-semibold text-navy">Got your list from the faculty? Paste it or snap a photo — we&apos;ll tell you what&apos;s in stock.</p>
           <div className="flex gap-3">
-            <button type="button" data-open-assistant className="btn btn-primary"><Sparkles className="size-4" /> Check my list</button>
+            <Link href="/list-check" className="btn btn-primary"><Sparkles className="size-4" /> Check my list</Link>
             <Link href="/shop?audience=student" className="btn btn-ghost">{t.nav.shop}</Link>
           </div>
         </div>

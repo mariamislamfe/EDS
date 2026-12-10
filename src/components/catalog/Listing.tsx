@@ -36,10 +36,21 @@ export function paramsToFilters(sp: SearchParams, fixed: BrowseFilters = {}): Br
   };
 }
 
-export async function Listing({ basePath, searchParams, fixed = {}, t, locale }: {
+/** depth 1: a sub-category, shown indented under its parent */
+export type SideNav = { title: string; items: { label: string; href: string; count?: number; active: boolean; depth?: number }[] };
+
+/**
+ * `side`: links shown above the filters (e.g. the open category's types).
+ * `keep`: query params that are part of the page itself, kept by "Clear all".
+ */
+export async function Listing({ basePath, searchParams, fixed = {}, side, keep = {}, hide = [], t, locale }: {
   basePath: string;
+  /** filter groups not to offer (the page already decides them) */
+  hide?: string[];
   searchParams: SearchParams;
   fixed?: BrowseFilters;
+  side?: SideNav;
+  keep?: Record<string, string>;
   t: Dictionary;
   locale: Locale;
 }) {
@@ -65,7 +76,10 @@ export async function Listing({ basePath, searchParams, fixed = {}, t, locale }:
   if (current.stock) chips.push({ label: t.filters.inStockOnly, key: "stock" });
   if (current.type) chips.push({ label: current.type, key: "type" });
 
-  const locked = Object.keys(fixed);
+  // a dentists' page has no academic years; a students' page has no specialties
+  const locked = [...Object.keys(fixed), ...hide,
+    ...(fixed.audience === "dentist" ? ["year"] : fixed.audience === "student" ? ["specialty"] : [])];
+  const clearHref = withParams(basePath, {}, keep);
 
   return (
     <div className="grid gap-8 lg:grid-cols-[15.5rem_1fr] lg:gap-12">
@@ -73,11 +87,24 @@ export async function Listing({ basePath, searchParams, fixed = {}, t, locale }:
         facets={result.facets}
         total={result.total}
         locked={locked}
+        lead={side && <SideList nav={side} />}
         categories={categories.filter((c) => !c.parent_id).map((c) => ({ value: c.slug, label: pick(locale, c.name_en, c.name_ar) }))}
         years={years.map((y) => ({ value: y.slug, label: pick(locale, y.name_en, y.name_ar) }))}
         specialties={specialties.map((s) => ({ value: s.slug, label: pick(locale, s.name_en, s.name_ar) }))}
       />
       <div className="min-w-0">
+        {side && (
+          <ul className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:hidden [&::-webkit-scrollbar]:hidden" aria-label={side.title}>
+            {side.items.map((it) => (
+              <li key={it.href}>
+                <Link href={it.href} scroll={false} aria-current={it.active ? "page" : undefined}
+                  className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm transition-colors ${it.active ? "border-navy bg-navy text-white" : "border-line bg-white text-navy-deep hover:border-navy"}`}>
+                  {it.label}{it.count != null && <span className="text-xs opacity-60" dir="ltr">{it.count}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted" aria-live="polite">
             {result.total === 1 ? t.common.result1 : fmt(t.common.results, { n: result.total })}
@@ -94,14 +121,14 @@ export async function Listing({ basePath, searchParams, fixed = {}, t, locale }:
                 </Link>
               </li>
             ))}
-            <li><Link href={basePath} className="inline-flex h-8 items-center px-2 text-sm text-muted underline-offset-4 hover:underline" scroll={false}>{t.common.clearAll}</Link></li>
+            <li><Link href={clearHref} className="inline-flex h-8 items-center px-2 text-sm text-muted underline-offset-4 hover:underline" scroll={false}>{t.common.clearAll}</Link></li>
           </ul>
         )}
         {result.items.length ? (
           <ProductGrid products={result.items} locale={locale} t={t} />
         ) : (
           <EmptyState title={t.common.noResults} text={t.common.noResultsHint}>
-            <Link href={basePath} className="btn btn-ghost btn-sm">{t.common.clearAll}</Link>
+            <Link href={clearHref} className="btn btn-ghost btn-sm">{t.common.clearAll}</Link>
           </EmptyState>
         )}
         {pages > 1 && (
@@ -123,6 +150,26 @@ export async function Listing({ basePath, searchParams, fixed = {}, t, locale }:
         )}
       </div>
     </div>
+  );
+}
+
+/** The sub-category list at the top of the filter column (desktop). */
+function SideList({ nav }: { nav: SideNav }) {
+  return (
+    <nav aria-label={nav.title}>
+      <p className="mb-3 font-display text-[0.95rem] font-semibold text-navy">{nav.title}</p>
+      <ul className="flex flex-col gap-0.5 border-s border-line">
+        {nav.items.map((it) => (
+          <li key={it.href}>
+            <Link href={it.href} scroll={false} aria-current={it.active ? "page" : undefined}
+              className={`-ms-px flex min-h-10 items-center justify-between gap-3 border-s-2 pe-2 transition-colors ${it.depth ? "ps-7 text-[0.9rem]" : "ps-3.5 text-[0.95rem]"} ${it.active ? "border-navy font-semibold text-navy-deep" : "border-transparent text-ink/75 hover:border-navy/40 hover:text-navy-deep"}`}>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{it.label}</span>
+              {it.count != null && <span className="shrink-0 text-xs tabular-nums text-muted" dir="ltr">{it.count}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

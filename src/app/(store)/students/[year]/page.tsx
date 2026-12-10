@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { browseProducts, getBundles, getTaxonomyCounts, getYear, getYearChecklist, getYears, getYearSubjects } from "@/lib/catalog";
+import { browseProducts, getBundles, getCategoryCounts, getTaxonomyCounts, getYear, getYearChecklist, getYears, getYearSubjects } from "@/lib/catalog";
+import { CategoryBrowse, CategoryStrip, stripItems } from "@/components/catalog/CategoryStrip";
 import { MotionReady } from "@/components/fx/MotionLayer";
 import { cn } from "@/lib/utils";
 import { getI18n } from "@/lib/i18n/server";
@@ -28,16 +29,21 @@ export default async function YearPage({ params, searchParams }: Props) {
   const [{ year: slug }, sp, { t, locale }] = await Promise.all([params, searchParams, getI18n()]);
   const year = await getYear(slug);
   if (!year) notFound();
-  const [years, stats, bundles, essentials, checklistItems, subjects] = await Promise.all([
+  const [years, stats, bundles, essentials, checklistItems, subjects, cats] = await Promise.all([
     getYears(), getTaxonomyCounts(), getBundles({ yearSlug: year.slug, kind: "kit" }),
     browseProducts({ year: year.slug, audience: "student", essential: true, per_page: 12 }),
     getYearChecklist(year.id),
     getYearSubjects(year.id),
+    getCategoryCounts(year.slug),
   ]);
+  // this year's categories: the categories its products are filed under (Admin → Products)
+  const strip = stripItems(cats, locale);
+  const picked = typeof sp.category === "string" ? sp.category : null;
+  const open = picked ? cats.find((c) => c.slug === picked && !c.parent_id) ?? null : null;
   const subjectId = typeof sp.subject === "string" ? sp.subject : null;
   const subject = subjects.find((x) => x.id === subjectId) ?? null;
   const next = years.find((y) => y.number === year.number + 1);
-  const nextProducts = next ? await browseProducts({ year: next.slug, audience: "student", sort: "featured", per_page: 12 }) : null;
+  const nextProducts = next && !open ? await browseProducts({ year: next.slug, audience: "student", sort: "featured", per_page: 12 }) : null;
   const name = pick(locale, year.name_en, year.name_ar);
   const count = stats.year[year.slug]?.count ?? 0;
   const intro = pick(locale, year.intro_en, year.intro_ar);
@@ -60,18 +66,30 @@ export default async function YearPage({ params, searchParams }: Props) {
               {count > 0 && <p className="mt-5 text-sm text-muted">{fmt(t.dentists.specialtyProducts, { n: count })}</p>}
             </div>
           </div>
-          {year.hero_image_url && (
+          {strip.length > 0 && (
+            <div className="mt-8">
+              <CategoryStrip basePath={`/students/${year.slug}`} items={strip} active={open?.slug ?? null} allLabel={`All of ${name}`} label={`${name} categories`} />
+            </div>
+          )}
+          {year.hero_image_url && !open && (
             <div className="relative mt-10 aspect-[21/8] overflow-hidden rounded-[2rem] bg-mist">
               <Image src={year.hero_image_url} alt="" fill priority sizes="100vw" className="object-cover" />
             </div>
           )}
         </div>
-        <div className="container-x pb-6">
-          <YearRuler years={years} stats={stats.year} t={t} locale={locale} activeSlug={year.slug} compact />
-        </div>
+        {!open && (
+          <div className="container-x pb-6">
+            <YearRuler years={years} stats={stats.year} t={t} locale={locale} activeSlug={year.slug} compact />
+          </div>
+        )}
       </section>
 
-      {subjects.length > 0 && (
+      {open && (
+        <CategoryBrowse basePath={`/students/${year.slug}`} searchParams={sp} cats={cats} category={open}
+          fixed={{ year: year.slug, audience: "student" }} t={t} locale={locale} />
+      )}
+
+      {!open && subjects.length > 0 && (
         <section className="container-x py-12" aria-labelledby="subjects-title">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <h2 id="subjects-title" className="display text-[clamp(1.8rem,3.6vw,3rem)] leading-[0.95]">
@@ -108,7 +126,7 @@ export default async function YearPage({ params, searchParams }: Props) {
         </section>
       )}
 
-      {bundles.length > 0 && (
+      {!open && bundles.length > 0 && (
         <section className="container-x py-12" data-reveal>
           <SectionHead title={t.students.bundles} />
           <ul className="grid gap-5 lg:grid-cols-2">
@@ -117,16 +135,16 @@ export default async function YearPage({ params, searchParams }: Props) {
         </section>
       )}
 
-      <ProductRailSection title={t.students.recommended} products={essentials.items} t={t} locale={locale} />
+      {!open && <ProductRailSection title={t.students.recommended} products={essentials.items} t={t} locale={locale} />}
 
-      {checklistItems.length > 0 && (
+      {!open && checklistItems.length > 0 && (
         <section className="container-x py-12" data-reveal>
           <SectionHead title={t.students.checklist} text={t.students.checklistHint} />
           <Checklist items={checklistItems.map((c) => ({ id: c.id, label: pick(locale, c.label_en, c.label_ar), href: c.product_slug ? `/products/${encodeURIComponent(c.product_slug)}` : null }))} />
         </section>
       )}
 
-      <section className="container-x scroll-mt-24 py-12" id="all">
+      {!open && <section className="container-x scroll-mt-24 py-12" id="all">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SectionHead title={subject ? `${pick(locale, subject.name_en, subject.name_ar)} — ${name}` : fmt(t.students.allForYear, { year: name })} />
           {subject && <Link href={`/students/${year.slug}#all`} scroll={false} className="btn btn-ghost btn-sm mb-6">All subjects ×</Link>}
@@ -141,7 +159,7 @@ export default async function YearPage({ params, searchParams }: Props) {
             <Link href="/shop" className="btn btn-primary btn-sm">{t.nav.shop}</Link>
           </EmptyState>
         )}
-      </section>
+      </section>}
 
       {next && nextProducts && (
         <ProductRailSection title={`${t.students.related} — ${pick(locale, next.name_en, next.name_ar)}`} products={nextProducts.items}

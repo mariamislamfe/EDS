@@ -73,7 +73,7 @@ export function ProductCard({
       <div className="absolute inset-x-2 bottom-2 z-10 rounded-[0.95rem] bg-white/80 px-3 py-2.5 shadow-[0_8px_24px_-14px_rgb(2_42_82/0.35)] ring-1 ring-white/70 backdrop-blur-md">
         <div className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-[var(--ease-out-soft)] md:group-hover:grid-rows-[1fr] md:group-focus-within:grid-rows-[1fr]">
           <div className="overflow-hidden">
-            {p.brand_name && <p className="truncate pb-1 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-teal-strong">{p.brand_name}</p>}
+            {p.brand_name && <p className="truncate pb-1 text-[0.74rem] font-semibold tracking-[-0.01em] text-teal-strong">{p.brand_name}</p>}
           </div>
         </div>
         <h3 className={cn("font-sans font-medium leading-snug text-navy-deep", size === "lg" ? "text-base" : "text-[0.8rem] sm:text-[0.86rem]")}>

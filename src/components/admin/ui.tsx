@@ -101,11 +101,31 @@ export function ConfirmButton({ onConfirm, children, message = "Delete this perm
 }
 
 // ---------------- media upload ----------------
+/** Big phone photos are shrunk in the browser first (the server also re-checks and converts to WebP). */
+async function shrinkForUpload(file: File): Promise<Blob> {
+  if (file.size < 1.5 * 1024 * 1024 || file.type === "image/gif") return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    // keep transparency for PNG/WebP cut-outs; photos go as high-quality JPEG
+    const type = file.type === "image/png" || file.type === "image/webp" ? "image/webp" : "image/jpeg";
+    return await new Promise<Blob>((res) => canvas.toBlob((b) => res(b ?? file), type, 0.92));
+  } catch {
+    return file;
+  }
+}
+
 async function uploadFile(file: File, folder: string) {
   if (!file.type.startsWith("image/")) throw new Error("Choose an image file");
-  if (file.size > 8 * 1024 * 1024) throw new Error("Images must be under 8 MB");
+  if (file.size > 40 * 1024 * 1024) throw new Error("That image is too large (max 40 MB)");
+  const body = await shrinkForUpload(file);
+  if (body.size > 8 * 1024 * 1024) throw new Error("Images must be under 8 MB");
   const form = new FormData();
-  form.set("file", file);
+  form.set("file", body, file.name);
   form.set("folder", folder);
   const res = await uploadMedia(form);
   if (!res.ok) throw new Error(res.error);

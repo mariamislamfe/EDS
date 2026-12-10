@@ -67,6 +67,11 @@ export function EntityManager({ entity, rows, options = {}, extraColumns }: {
     const v = r[col];
     if (typeof v === "boolean") return v ? <Badge tone="ok">Yes</Badge> : <Badge>No</Badge>;
     if (v == null || v === "") return <span className="text-muted">—</span>;
+    const field = fields.find((f) => f.name === col);
+    if (field?.type === "select") {
+      const hit = (field.options ?? (field.optionsFrom ? options[field.optionsFrom] : undefined) ?? []).find((o) => o.value === String(v));
+      if (hit) return <span className="line-clamp-1 max-w-xs">{hit.label}</span>;
+    }
     if (/_at$/.test(col)) return new Date(String(v)).toLocaleDateString("en-GB");
     if (col === "quote") return <span className="line-clamp-1 max-w-sm">{String(v)}</span>;
     return String(v);

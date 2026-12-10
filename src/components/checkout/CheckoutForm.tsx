@@ -79,6 +79,9 @@ export function CheckoutForm({ governorates, paymentMethods, emailRequired, cust
 
   // synchronous guard: a double click can fire before `pending` re-renders the button as disabled
   const submitting = useRef(false);
+  // one key per checkout: if the request is sent twice (double tap, slow network retry), the server makes one order
+  const [orderKey] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID()
+    : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (ch) => (Number(ch) ^ (Math.random() * 16) >> (Number(ch) / 4)).toString(16))));
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting.current) return;
@@ -86,6 +89,7 @@ export function CheckoutForm({ governorates, paymentMethods, emailRequired, cust
     setError(null);
     start(async () => {
       const res = await placeOrder({
+        idempotency_key: orderKey,
         items: cart.toPayload(lines),
         payment_method: payment,
         coupon_code: quote?.coupon_valid ? coupon : null,

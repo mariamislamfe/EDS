@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getCategories, getSettings, getSpecialties, getTaxonomyCounts, getYears } from "@/lib/catalog";
+import { getBundles, getCategoryCounts, getSettings, getSpecialties, getTaxonomyCounts, getYears } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import { HeaderActions } from "./HeaderActions";
@@ -16,22 +16,29 @@ const emptyStats = { category: {}, specialty: {}, year: {} } as Awaited<ReturnTy
 
 export async function Header() {
   const { locale, t } = await getI18n();
-  const [years, specialties, categories, settings, stats] = await Promise.all([
-    safe(getYears(), []), safe(getSpecialties(), []), safe(getCategories(), []),
-    safe(getSettings(), null), safe(getTaxonomyCounts(), emptyStats),
+  const [years, specialties, categories, settings, stats, packages] = await Promise.all([
+    safe(getYears(), []), safe(getSpecialties(), []), safe(getCategoryCounts(), []),
+    safe(getSettings(), null), safe(getTaxonomyCounts(), emptyStats), safe(getBundles({ kind: "clinic_setup" }), []),
   ]);
   const ann = settings?.announcement;
   const annText = ann?.enabled ? pick(locale, ann.text_en, ann.text_ar) : "";
-  const topCats = categories.filter((c) => !c.parent_id);
+  const topCats = categories.filter((c) => !c.parent_id && c.products > 0);
 
   const navYears = years.map((y) => ({
     slug: y.slug, name: pick(locale, y.name_en, y.name_ar), number: y.number,
     tagline: pick(locale, y.tagline_en, y.tagline_ar), count: stats.year[y.slug]?.count ?? 0,
   }));
   const navSpecs = specialties.map((s) => ({ slug: s.slug, name: pick(locale, s.name_en, s.name_ar) }));
-  const navCats = topCats.map((c) => ({
+  const toItem = (c: (typeof topCats)[number]) => ({
     slug: c.slug, name: pick(locale, c.name_en, c.name_ar),
-    count: stats.category[c.slug]?.count ?? 0, cover: c.image_url ?? stats.category[c.slug]?.covers[0] ?? null,
+    count: c.products, cover: c.image_url ?? stats.category[c.slug]?.covers[0] ?? null,
+  });
+  // Dentists → its category strip; Setup your clinic → its own categories (Admin → Categories)
+  const dentistCats = topCats.filter((c) => c.show_for_dentists !== false).map(toItem);
+  // the clinic's device sections show even before they have products
+  const clinicCats = categories.filter((c) => !c.parent_id && c.in_clinic_setup).map(toItem);
+  const navPackages = packages.slice(0, 3).map((b) => ({
+    slug: b.slug, name: pick(locale, b.name_en, b.name_ar), image: b.image_url, price: b.effective_price, items: b.item_count,
   }));
 
   return (
@@ -46,18 +53,19 @@ export async function Header() {
             t={t}
             years={navYears.map(({ slug, name }) => ({ slug, name }))}
             specialties={navSpecs}
-            categories={navCats.map(({ slug, name }) => ({ slug, name }))}
+            clinicCats={clinicCats.map(({ slug, name }) => ({ slug, name }))}
           />
-          <Link href="/" className="hdr-cap flex shrink-0 items-center gap-2.5 rounded-full" aria-label="EDS — Al Esraa Dental Store, home">
-            <Image src="/brand/eds-mark.png" alt="" width={44} height={44} priority className="size-9 lg:size-10" />
-            <span className="flex flex-col leading-none">
-              <span className="display text-[1.35rem] tracking-[-0.04em]">EDS</span>
-              <span className="hidden font-mono text-[0.58rem] uppercase tracking-[0.16em] text-muted sm:block">Al Esraa Dental Store</span>
+          {/* the name is set like the home hero: the headline's tight semibold, the pill's medium */}
+          <Link href="/" className="hdr-cap flex shrink-0 items-center gap-2 rounded-full" aria-label="EDS — Al Esraa Dental Store, home">
+            <Image src="/brand/eds-mark.png" alt="" width={44} height={44} priority className="size-8 lg:size-9" />
+            <span className="flex flex-col gap-0.5 leading-none">
+              <span className="display text-[1.12rem] font-semibold leading-[0.92] tracking-[-0.055em]">EDS</span>
+              <span className="hidden text-[0.68rem] font-medium tracking-[-0.01em] text-muted sm:block">Al Esraa Dental Store</span>
             </span>
           </Link>
 
           <nav aria-label="Main" className="h-full lg:ms-4 xl:ms-8">
-            <MainNav years={navYears} specialties={navSpecs} categories={navCats} />
+            <MainNav years={navYears} specialties={navSpecs} dentistCats={dentistCats} clinicCats={clinicCats} packages={navPackages} />
           </nav>
 
           <HeaderActions />

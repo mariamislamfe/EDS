@@ -9,8 +9,8 @@ import { useHydrated } from "@/lib/store";
 
 type Item = { slug: string; name: string };
 
-export function MobileMenu({ t, years, specialties, categories }: {
-  t: Dictionary; years: Item[]; specialties: Item[]; categories: Item[];
+export function MobileMenu({ t, years, specialties, clinicCats }: {
+  t: Dictionary; years: Item[]; specialties: Item[]; clinicCats: Item[];
 }) {
   const [open, setOpen] = useState(false);
   const [section, setSection] = useState<string | null>(null);
@@ -47,11 +47,10 @@ export function MobileMenu({ t, years, specialties, categories }: {
               </button>
             </div>
             <Link prefetch={false} href="/" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">{t.nav.home}</Link>
-            <Group {...groupProps("students")} title={t.nav.students} href="/students" items={years} base="/students" />
-            <Group {...groupProps("dentists")} title={t.nav.dentists} href="/dentists" items={specialties} base="/dentists" />
-            <Group {...groupProps("categories")} title={t.nav.categories} href="/shop" items={categories} base="/categories" />
+            <Group {...groupProps("students")} title={t.nav.students} href="/students" items={years} link={(s) => `/students/${s}`} />
+            <Group {...groupProps("dentists")} title={t.nav.dentists} href="/dentists" items={specialties} link={(s) => `/dentists?specialty=${encodeURIComponent(s)}`} />
+            <Group {...groupProps("clinic")} title="Setup your clinic" href="/clinic-setup" items={clinicCats} link={(s) => `/clinic-setup?category=${encodeURIComponent(s)}`} />
             <Link prefetch={false} href="/bundles" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">{t.nav.bundles}</Link>
-            <Link prefetch={false} href="/clinic-setup" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">Clinic setup</Link>
             <Link prefetch={false} href="/offers" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">Offers</Link>
             <Link prefetch={false} href="/shop" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">{t.nav.shop}</Link>
             <div className="mt-6 flex flex-col gap-1 text-[0.95rem]">
@@ -66,21 +65,21 @@ export function MobileMenu({ t, years, specialties, categories }: {
   );
 }
 
-function Group({ open, onToggle, title, href, items, base }: {
-  open: boolean; onToggle: () => void; title: string; href: string; items: Item[]; base: string;
+function Group({ open, onToggle, title, href, items, link }: {
+  open: boolean; onToggle: () => void; title: string; href: string; items: Item[]; link: (slug: string) => string;
 }) {
   return (
     <div className="border-b border-line">
       <div className="flex items-center">
         <Link prefetch={false} href={href} className="flex-1 py-4 font-display text-xl font-semibold text-navy">{title}</Link>
-        <button type="button" onClick={onToggle} className="grid size-11 place-items-center" aria-expanded={open} aria-label={title}>
+        {items.length > 0 && <button type="button" onClick={onToggle} className="grid size-11 place-items-center" aria-expanded={open} aria-label={title}>
           <ChevronDown className={`size-5 transition-transform ${open ? "rotate-180" : ""}`} />
-        </button>
+        </button>}
       </div>
       {open && (
         <ul className="grid grid-cols-2 gap-x-4 pb-4">
           {items.map((i) => (
-            <li key={i.slug}><Link prefetch={false} href={`${base}/${i.slug}`} className="block py-2 text-[0.95rem] text-ink">{i.name}</Link></li>
+            <li key={i.slug}><Link prefetch={false} href={link(i.slug)} className="flex min-h-11 items-center text-[0.95rem] text-ink">{i.name}</Link></li>
           ))}
         </ul>
       )}

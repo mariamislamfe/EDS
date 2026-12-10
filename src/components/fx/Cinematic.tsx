@@ -21,7 +21,7 @@ export function enterWorld(world: World, href: string) {
 
 /** A link that plays the world's title card before navigating. */
 export function WorldLink({ world, href, className, children, ...rest }: {
-  world: World; href: string; className?: string; children: React.ReactNode;
+  world: World; href: string; className?: string; children?: React.ReactNode;
 } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href">) {
   return (
     <Link
