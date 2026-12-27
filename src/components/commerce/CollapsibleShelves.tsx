@@ -84,7 +84,7 @@ export function CollapsibleShelves({ shelves, label }: { shelves: CollapsibleShe
                     {/* a peek at what's inside, so a closed shelf still says what it holds */}
                     {!isOpen && s.thumbs.length > 0 && (
                       <span aria-hidden className="hidden shrink-0 -space-x-3 sm:flex">
-                        {s.thumbs.slice(0, 4).map((src) => (
+                        {[...new Set(s.thumbs)].slice(0, 4).map((src) => (
                           <span key={src} className="relative size-12 overflow-hidden rounded-full border-2 border-white bg-cloud">
                             <Image src={src} alt="" fill sizes="64px" className="object-contain p-1" />
                           </span>

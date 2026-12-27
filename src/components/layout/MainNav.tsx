@@ -53,12 +53,12 @@ export function MainNav({ years, specialties, dentistCats, clinicCats, packages 
 
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   const items: { href: string; label: string; panel: Panel; world?: World }[] = [
-    { href: "/", label: "Home", panel: null },
-    { href: "/students", label: "Students", panel: "students", world: "students" },
-    { href: "/dentists", label: "Dentists", panel: "dentists", world: "dentists" },
-    { href: "/clinic-setup", label: "Setup your clinic", panel: "clinic", world: "clinic" },
-    { href: "/offers", label: "Offers", panel: null },
-    { href: "/about", label: "About", panel: null },
+    { href: "/shop", label: "Shop", panel: null },
+    { href: "/students", label: "For Students", panel: "students", world: "students" },
+    { href: "/dentists", label: "For Dentists", panel: "dentists", world: "dentists" },
+    { href: "/clinic-setup", label: "Clinic Setup", panel: "clinic", world: "clinic" },
+    { href: "/brands", label: "Brands", panel: null },
+    { href: "/about", label: "Resources", panel: null },
   ];
 
   return (
@@ -87,7 +87,7 @@ export function MainNav({ years, specialties, dentistCats, clinicCats, packages 
             aria-expanded={it.panel ? open === it.panel : undefined}
             aria-haspopup={it.panel ? "true" : undefined}
             className={cn(
-              "relative z-10 flex h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[0.9rem] font-medium transition-colors xl:px-4 xl:text-[0.92rem]",
+              "relative z-10 flex h-9 items-center whitespace-nowrap rounded-full px-2.5 text-[0.88rem] font-medium transition-colors xl:px-4 xl:text-[0.92rem]",
               active(it.href) ? "text-navy-deep" : "text-ink/70 hover:text-navy-deep",
             )}
           >

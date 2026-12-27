@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "assets.wuiltstore.com" },
       { protocol: "https", hostname: "**.neon.tech" },
+      // clinic equipment photos from umsdental.com (United Medical Suppliers, same company)
+      { protocol: "https", hostname: "pub-9d9e3d83b77c41fe8b99f6964d965daf.r2.dev" },
       ...(storageHost ? [{ protocol: "https" as const, hostname: storageHost }] : []),
     ],
   },

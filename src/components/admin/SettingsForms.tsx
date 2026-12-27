@@ -21,11 +21,11 @@ function useSaver(key: string) {
 
 const SaveBtn = ({ pending }: { pending: boolean }) => <button className="btn btn-primary btn-sm w-fit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>;
 
-export function HeroForm({ value }: { value: { title_en?: string; title_ar?: string; subtitle_en?: string; subtitle_ar?: string; student_image?: string | null; dentist_image?: string | null; clinic_image?: string | null; happy_clients?: number | null; rating?: number | null } }) {
-  const [v, setV] = useState({ title_en: "", title_ar: "", subtitle_en: "", subtitle_ar: "", student_image: null as string | null, dentist_image: null as string | null, clinic_image: null as string | null, happy_clients: null as number | null, rating: null as number | null, ...value });
+export function HeroForm({ value }: { value: { title_en?: string; title_ar?: string; subtitle_en?: string; subtitle_ar?: string; student_image?: string | null; dentist_image?: string | null; clinic_image?: string | null; happy_clients?: number | null; rating?: number | null; video_url?: string | null } }) {
+  const [v, setV] = useState({ title_en: "", title_ar: "", subtitle_en: "", subtitle_ar: "", student_image: null as string | null, dentist_image: null as string | null, clinic_image: null as string | null, happy_clients: null as number | null, rating: null as number | null, video_url: null as string | null, ...value });
   const { pending, save } = useSaver("home_hero");
   return (
-    <Card title="Homepage hero & the “Choose your world” photos">
+    <Card title="Homepage hero & the “Choose Your Journey” photos">
       <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save(v); }}>
         <Field label="Headline (English)"><input className="field" value={v.title_en} onChange={(e) => setV({ ...v, title_en: e.target.value })} /></Field>
         <Field label="Headline (Arabic)"><input className="field" dir="rtl" value={v.title_ar} onChange={(e) => setV({ ...v, title_ar: e.target.value })} /></Field>
@@ -34,13 +34,13 @@ export function HeroForm({ value }: { value: { title_en?: string; title_ar?: str
         <Field label="“Students” photo" help="Background of the Students card on the homepage and of the Students page. Landscape, light background. Empty = the built-in photo."><ImageInput value={v.student_image} onChange={(x) => setV({ ...v, student_image: x })} folder="content" /></Field>
         <Field label="“Dentists” photo" help="Background of the Dentists card on the homepage and of the Dentists page. Landscape. Empty = the built-in photo."><ImageInput value={v.dentist_image} onChange={(x) => setV({ ...v, dentist_image: x })} folder="content" /></Field>
         <Field label="“Setting up a clinic?” strip photo" help="Landscape (4:3). Empty = the built-in photo."><ImageInput value={v.clinic_image} onChange={(x) => setV({ ...v, clinic_image: x })} folder="content" /></Field>
-        <Field label="Happy clients" help="Shown under the hero as “5,000+ happy clients”. Leave empty to hide.">
+        <Field label="“Watch Video” link" help="A YouTube / Instagram / Facebook video link. Shows a “Watch Video” button next to “Explore Our Store”. Empty = no button.">
+          <input className="field" dir="ltr" type="url" placeholder="https://" value={v.video_url ?? ""} onChange={(e) => setV({ ...v, video_url: e.target.value || null })} />
+        </Field>
+        <Field label="Happy clients" help="Shown on the homepage as “Trusted by 5,000+ customers” above the reviews. Leave empty to hide the number.">
           <input className="field" type="number" min={0} inputMode="numeric" value={v.happy_clients ?? ""} onChange={(e) => setV({ ...v, happy_clients: e.target.value === "" ? null : Number(e.target.value) })} />
         </Field>
-        <Field label="Average rating (1–5)" help="Shown as stars next to the clients count, e.g. 4.9. Leave empty to hide.">
-          <input className="field" type="number" min={1} max={5} step={0.1} inputMode="decimal" value={v.rating ?? ""} onChange={(e) => setV({ ...v, rating: e.target.value === "" ? null : Number(e.target.value) })} />
-        </Field>
-        <p className="text-xs text-muted sm:col-span-2">The storefront is English-only: the English headline and text are shown. The last word of the headline is highlighted in teal (e.g. “Precision Starts <strong>Here.</strong>”). The photos behind it rotate — add them under Banners → “Homepage hero slideshow”. The Students / Dentists / clinic photos appear in the “Choose your world” section under the hero.</p>
+        <p className="text-xs text-muted sm:col-span-2">The storefront is English-only: the English headline and text are shown. The last word of the headline is highlighted in blue (e.g. “Precision Starts <strong>Here.</strong>”). The hero photo: add one or more under Banners → “Homepage hero slideshow” (several = they rotate); empty = the built-in instruments photo. The Students / Dentists / clinic photos are the three “Choose Your Journey” cards.</p>
         <SaveBtn pending={pending} />
       </form>
     </Card>
@@ -64,8 +64,8 @@ export function AnnouncementForm({ value }: { value: { enabled: boolean; text_en
 }
 
 const SECTIONS: [string, string][] = [
-  ["categories", "Category carousel"], ["sale", "On sale band"], ["brands", "Brands strip"], ["testimonials", "Customer feedback"],
-  ["why", "Why EDS"], ["promo", "Promotional banner"], ["contact", "Contact block"], ["map", "Store branches map"],
+  ["categories", "Shop by Category"], ["promo", "Offers banner"], ["best_sellers", "Best Sellers"],
+  ["why", "Why EDS?"], ["testimonials", "Customer reviews (“Trusted by”)"],
 ];
 
 export function SectionsForm({ value }: { value: Record<string, boolean> }) {

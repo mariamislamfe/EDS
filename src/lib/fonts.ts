@@ -1,18 +1,10 @@
-import { Instrument_Sans, JetBrains_Mono, Readex_Pro } from "next/font/google";
+import { Instrument_Sans, Readex_Pro } from "next/font/google";
 
 export const instrument = Instrument_Sans({
   subsets: ["latin"],
   variable: "--font-instrument",
   display: "swap",
   weight: ["400", "500", "600", "700"],
-});
-
-export const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-jetbrains",
-  display: "swap",
-  preload: false, // small labels only; swaps in when ready
-  weight: ["400", "500"],
 });
 
 /** Fallback for Arabic product names that have no English translation yet. */
@@ -24,4 +16,4 @@ export const readex = Readex_Pro({
   weight: ["400", "500", "600"],
 });
 
-export const fontVariables = `${instrument.variable} ${jetbrains.variable} ${readex.variable}`;
+export const fontVariables = `${instrument.variable} ${readex.variable}`;

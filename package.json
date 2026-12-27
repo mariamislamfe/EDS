@@ -13,7 +13,8 @@
     "import:products": "tsx scripts/import-products.ts",
     "images:backgrounds": "tsx scripts/check-image-backgrounds.ts",
     "reset-admin-password": "tsx scripts/reset-admin-password.ts",
-    "images:mirror": "tsx scripts/mirror-images.ts"
+    "images:mirror": "tsx scripts/mirror-images.ts",
+    "import:ums": "tsx scripts/import-ums-equipment.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

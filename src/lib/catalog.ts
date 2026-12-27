@@ -143,13 +143,31 @@ export const getCategoryCounts = cached("category-counts", async (yearSlug: stri
  * `categories`: every visible category with how many of them it holds, within
  * the picked specialty if there is one (the "Types" list beside the products).
  */
-export const getDentistsTaxonomy = cached("dentists-taxonomy", async (specialty: string | null = null) => {
+/** a device that lives in one of the "Setup your clinic" sections (its main category), so it isn't repeated on Dentists */
+const CLINIC_DEVICE = `exists (select 1 from categories cc left join categories cp on cp.id = cc.parent_id
+                                 where cc.id = p.primary_category_id and (cc.in_clinic_setup or cp.in_clinic_setup))`;
+
+/** Products on the Dentists page: not student-only, and not clinic devices. */
+export const getDentistProductIds = cached("dentist-ids", async (): Promise<string[]> =>
+  (await q<{ id: string }>(`select p.id from products p where p.is_published and p.audience <> 'student' and not ${CLINIC_DEVICE} order by p.id`)).map((r) => r.id));
+
+/** Everything listed in the "Setup your clinic" sections. */
+export const getClinicProductIds = cached("clinic-ids", async (): Promise<string[]> =>
+  (await q<{ id: string }>(
+    `with secs as (select c.id from categories c left join categories r on r.id = c.parent_id
+                    where c.is_visible and (c.in_clinic_setup or (r.in_clinic_setup and r.is_visible)))
+     select p.id from products p where p.is_published
+        and (p.primary_category_id in (select id from secs)
+             or exists (select 1 from product_categories pc where pc.product_id = p.id and pc.category_id in (select id from secs)))
+      order by p.id`)).map((r) => r.id));
+
+export const getDentistsTaxonomy = cached("dentists-taxonomy-2", async (specialty: string | null = null) => {
   const [specialties, categories] = await Promise.all([
     q<{ slug: string; products: number }>(
       `select s.slug, count(distinct p.id)::int as products
          from specialties s
          left join product_specialties ps on ps.specialty_id = s.id
-         left join products p on p.id = ps.product_id and p.is_published and p.audience <> 'student'
+         left join products p on p.id = ps.product_id and p.is_published and p.audience <> 'student' and not ${CLINIC_DEVICE}
         where s.is_visible group by s.slug`),
     q<CategoryCount>(
       `with recursive closure(anc, des) as (
@@ -162,7 +180,7 @@ export const getDentistsTaxonomy = cached("dentists-taxonomy", async (specialty:
          select id, primary_category_id from products where primary_category_id is not null
        ), scoped as (
          select p.id from products p
-          where p.is_published and p.audience <> 'student'
+          where p.is_published and p.audience <> 'student' and not ${CLINIC_DEVICE}
             and ($1::text is null or exists (select 1 from product_specialties ps join specialties s on s.id = ps.specialty_id
                                               where ps.product_id = p.id and s.slug = $1))
        )
@@ -257,7 +275,7 @@ export const getSettings = cached("settings", async () => {
     homeSections: (map.home_sections ?? {}) as Record<string, boolean>,
     metaPixel: (map.meta_pixel ?? { ids: [] }) as { ids: string[] },
     dentistsPage: { ...DENTISTS_PAGE_DEFAULTS, ...((map.dentists_page ?? {}) as Partial<DentistsPageSettings>) },
-    homeHero: (map.home_hero ?? {}) as { title_en?: string; title_ar?: string; subtitle_en?: string; subtitle_ar?: string; student_image?: string | null; dentist_image?: string | null; clinic_image?: string | null; happy_clients?: number | null; rating?: number | null },
+    homeHero: (map.home_hero ?? {}) as { title_en?: string; title_ar?: string; subtitle_en?: string; subtitle_ar?: string; student_image?: string | null; dentist_image?: string | null; clinic_image?: string | null; happy_clients?: number | null; rating?: number | null; video_url?: string | null },
   };
 });
 
@@ -279,6 +297,18 @@ export const getProductFeedback = cached("product-feedback", async (productId: s
 /** Feedback switched on for the Setup your clinic page (Admin → Homepage & banners → Customer feedback). */
 export const getClinicFeedback = cached("clinic-feedback", async (): Promise<Feedback[]> =>
   q<Feedback>(`select id, author, role_en, role_ar, quote, image_url from testimonials where is_visible and show_on_clinic order by sort_order limit 24`));
+
+export type HomeReview = { id: string; quote: string; author: string; role: string | null; rating: number | null };
+/** Homepage "Trusted by": published product reviews (4★+, with text), then written feedback (Admin → Customer feedback). */
+export const getHomeReviews = cached("home-reviews", async (): Promise<HomeReview[]> =>
+  q<HomeReview>(
+    `(select r.id::text, r.body as quote, coalesce(nullif(trim(r.author_name), ''), 'EDS customer') as author, null::text as role, r.rating::float as rating
+        from product_reviews r where r.is_published and r.rating >= 4 and length(trim(coalesce(r.body, ''))) > 0
+       order by r.created_at desc limit 6)
+     union all
+     (select t.id::text, t.quote, coalesce(nullif(trim(t.author), ''), 'EDS customer'), t.role_en, null::float
+        from testimonials t where t.is_visible and length(trim(coalesce(t.quote, ''))) > 0
+       order by t.sort_order limit 6)`));
 
 export type ClinicProject = { id: string; title_en: string; title_ar: string | null; location: string | null; text_en: string | null; text_ar: string | null; image_url: string };
 /** Clinics EDS has equipped (Admin → Setup your clinic). */

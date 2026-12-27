@@ -76,7 +76,7 @@ export function StoreMap({ locations, stats = [] }: { locations: StoreLocation[]
                 </g>
                 <g transform={`translate(${x + 32}, ${y - 24})`}>
                   <rect width={label.length * 11.5 + 40} height="48" rx="10" fill="#021c38" fillOpacity="0.85" stroke="#65c2c7" strokeOpacity="0.45" />
-                  <text x="18" y="21" fontSize="11" letterSpacing="2" fill="#65c2c7" fontFamily="var(--font-jetbrains), monospace">EDS</text>
+                  <text x="18" y="21" fontSize="11" letterSpacing="2" fill="#65c2c7" fontFamily="var(--font-instrument), sans-serif">EDS</text>
                   <text x="18" y="38" fontSize="17" fontWeight="600" fill="#fff" fontFamily="var(--font-instrument), system-ui, sans-serif">{label}</text>
                 </g>
               </a>

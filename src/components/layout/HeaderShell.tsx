@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /** Pages whose first section is a dark hero that runs up under the header. */
-const DARK_TOP = (path: string) => path === "/" || path === "/about" || path === "/clinic-setup" || path === "/dentists";
+const DARK_TOP = (path: string) => path === "/about" || path === "/clinic-setup" || path === "/dentists";
 
 /**
  * Sticky header that hides while scrolling down and returns on scroll up. It is

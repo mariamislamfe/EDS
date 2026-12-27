@@ -64,7 +64,7 @@ export async function Header() {
             </span>
           </Link>
 
-          <nav aria-label="Main" className="h-full lg:ms-4 xl:ms-8">
+          <nav aria-label="Main" className="h-full xl:ms-6">
             <MainNav years={navYears} specialties={navSpecs} dentistCats={dentistCats} clinicCats={clinicCats} packages={navPackages} />
           </nav>
 

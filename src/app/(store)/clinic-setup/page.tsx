@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import { MapPin } from "lucide-react";
-import { browseProducts, getBundles, getCategoryCounts, getClinicFeedback, getClinicProjects, getSettings } from "@/lib/catalog";
+import { getBundles, getCategoryCounts, getClinicFeedback, getClinicProductIds, getClinicProjects, getSettings } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import { BundleCard } from "@/components/commerce/BundleCard";
-import { Shelves } from "@/components/commerce/Shelves";
 import { FeedbackWall } from "@/components/home/Sections";
-import { CategoryBrowse, CategoryStrip, stripItems } from "@/components/catalog/CategoryStrip";
-import type { SearchParams } from "@/components/catalog/Listing";
+import { CategoryStrip, stripItems } from "@/components/catalog/CategoryStrip";
+import { Listing, type SearchParams, type SideNav } from "@/components/catalog/Listing";
+import { ListingSkeleton } from "@/components/catalog/ListingSkeleton";
 import { MotionReady } from "@/components/fx/MotionLayer";
-import { cn } from "@/lib/utils";
+import { cn, withParams } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Setup your clinic",
@@ -22,9 +23,9 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
   const [sp, { t, locale }] = await Promise.all([searchParams, getI18n()]);
   const who = typeof sp.for === "string" ? sp.for : undefined;
   const audience = who === "student" || who === "dentist" ? who : undefined;
-  const [bundles, cats, projects, settings, feedback] = await Promise.all([
+  const [bundles, cats, projects, settings, feedback, ids] = await Promise.all([
     getBundles({ kind: "clinic_setup", audience }), getCategoryCounts(), getClinicProjects().catch(() => []), getSettings(),
-    getClinicFeedback().catch(() => []),
+    getClinicFeedback().catch(() => []), getClinicProductIds(),
   ]);
   const backdrop = settings.homeHero.clinic_image || "/home/door-clinic.webp";
   // the strip: the clinic's device sections (Admin → Categories → "Show in Setup your clinic"), shown even before they have products
@@ -33,11 +34,16 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
   const open = picked ? cats.find((c) => c.slug === picked && !c.parent_id) ?? null : null;
   const keep: Record<string, string> = audience ? { for: audience } : {};
 
-  const stocked = strip.filter((c) => c.count > 0);
-  const lists = open ? [] : await Promise.all(stocked.map((c) => browseProducts({ category: c.slug, sort: "best", per_page: 8 })));
-  const shelves = stocked.map((c, i) => ({
-    id: c.slug, title: c.name, href: `/clinic-setup?category=${encodeURIComponent(c.slug)}`, count: c.count, products: lists[i]?.items ?? [],
-  }));
+  // the same list as Dentists: every device, the sections beside it narrow it in place (?category=)
+  const side: SideNav = {
+    title: "Sections",
+    items: [
+      { label: "All equipment", href: withParams("/clinic-setup", {}, keep), count: ids.length, active: !open },
+      ...strip.filter((c) => c.count > 0).map((c) => ({
+        label: c.name, href: withParams("/clinic-setup", {}, { ...keep, category: c.slug }), count: c.count, active: open?.slug === c.slug,
+      })),
+    ],
+  };
 
   const tabs = [
     { href: "/clinic-setup#packages", label: "Everyone", on: !audience },
@@ -66,17 +72,27 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
         </div>
       </section>
 
-      {open && (
-        <CategoryBrowse basePath="/clinic-setup" searchParams={sp} cats={cats} category={open} keep={keep} hide={["audience", "year"]} t={t} locale={locale}
-          empty={
-            <div className="flex flex-wrap items-center justify-between gap-6 rounded-[2rem] bg-aqua p-8 sm:p-10">
-              <p className="max-w-xl font-display text-xl font-semibold text-navy">
-                {pick(locale, open.name_en, open.name_ar)} are on their way to the store. Send us what you need and we&apos;ll get you a price.
-              </p>
-              <Link href="/list-check" className="btn btn-primary">Send us your clinic list</Link>
-            </div>
-          } />
-      )}
+      <section id="browse" aria-labelledby="browse-title" className="container-x scroll-mt-24 py-10 lg:py-14">
+        <div className="mb-8 border-b border-line pb-5">
+          <h2 id="browse-title" className="text-[clamp(1.8rem,3.4vw,2.8rem)] font-semibold leading-[1.02] tracking-[-0.04em] [overflow-wrap:anywhere]">
+            {open ? pick(locale, open.name_en, open.name_ar) : "All clinic equipment"}
+          </h2>
+        </div>
+        {(open ? open.products : ids.length) === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-6 rounded-[2rem] bg-aqua p-8 sm:p-10">
+            <p className="max-w-xl font-display text-xl font-semibold text-navy">
+              {open ? pick(locale, open.name_en, open.name_ar) : "Clinic devices"} are on their way to the store. Send us what you need and we&apos;ll get you a price.
+            </p>
+            <Link href="/list-check" className="btn btn-primary">Send us your clinic list</Link>
+          </div>
+        ) : (
+          <Suspense key={JSON.stringify(sp)} fallback={<ListingSkeleton />}>
+            <Listing basePath="/clinic-setup" searchParams={sp} fixed={open ? { category: open.slug } : { ids, category: undefined }}
+              keep={open ? { ...keep, category: open.slug } : keep} side={side}
+              hide={["audience", "year", "specialty", "category"]} t={t} locale={locale} />
+          </Suspense>
+        )}
+      </section>
 
       {!open && (
         <>
@@ -110,30 +126,6 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
               </div>
             )}
           </section>
-
-          {shelves.length === 0 && strip.length > 0 && (
-            <section className="container-x pb-14 lg:pb-20" aria-labelledby="sections-title">
-              <h2 id="sections-title" className="display mb-8 text-[clamp(2rem,4.4vw,3.6rem)] leading-[0.95]">
-                Equip it <span className="accent text-teal-strong">section by section.</span>
-              </h2>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-stagger>
-                {strip.map((c, i) => (
-                  <li key={c.slug}>
-                    <Link href={`/clinic-setup?category=${encodeURIComponent(c.slug)}`}
-                      className="group flex h-full min-h-32 flex-col justify-between rounded-[1.5rem] border border-line bg-white p-5 transition-[border-color,transform] duration-500 hover:-translate-y-1 hover:border-navy/40">
-                      <span className="font-mono text-xs text-teal-strong" dir="ltr">{String(i + 1).padStart(2, "0")}</span>
-                      <span>
-                        <span className="block font-display text-lg font-semibold leading-tight text-navy-deep [overflow-wrap:anywhere]">{c.name}</span>
-                        <span className="mt-1 block text-xs text-muted">{c.count ? <><span dir="ltr">{c.count}</span> products</> : "Coming soon"}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {shelves.length > 0 && <Shelves collapsible shelves={shelves} t={t} locale={locale} label="Clinic sections"
-            title={<h2 className="display text-[clamp(2rem,4.4vw,3.6rem)] leading-[0.95]">Equip it <span className="accent text-teal-strong">section by section.</span></h2>} />}
 
           {projects.length > 0 && <ClinicGallery projects={projects} locale={locale} />}
           <FeedbackWall items={feedback} eyebrow="From the clinics we equipped" />

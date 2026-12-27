@@ -11,6 +11,7 @@
   --color-ink: #0c2442;
   --color-teal: #65c2c7;
   --color-teal-strong: #17777c; /* AA on white for text & links */
+  --color-azure: #17777c; /* homepage accent, the logo turquoise at AA strength */
   --color-mist: #edf7f7;
   --color-cloud: #f4f7f9;
   --color-line: #dde5eb;
@@ -25,7 +26,7 @@
 
   --font-display: var(--font-instrument), var(--font-readex), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-instrument), var(--font-readex), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+  --font-mono: var(--font-instrument), var(--font-readex), ui-sans-serif, system-ui, sans-serif;
 
   --radius-card: 1.25rem;
   --radius-pill: 999px;
@@ -121,7 +122,7 @@
   .display { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.045em; color: var(--color-navy-deep); }
   /* the highlighted word in a headline: same upright sans, in the brand teal (no thin italic) */
   .accent { font-family: var(--font-display); font-style: normal; font-weight: 700; letter-spacing: -0.045em; }
-  .eyebrow { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--color-teal-strong); }
+  .eyebrow { font-family: var(--font-sans); font-weight: 600; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--color-teal-strong); }
   .on-dark .display, .on-dark h2, .on-dark h3 { color: #fff; }
   .on-dark .eyebrow { color: var(--color-teal); }
 
@@ -410,3 +411,14 @@
 .cat-found { animation: cat-found 1.6s ease-out .55s both; }
 @keyframes cat-found { 0% { opacity: 0; transform: scale(1.04); } 25% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cat-found { animation: none; opacity: 0; } }
+
+/* homepage photos melt into the page / banner on their text side */
+.landing-hero-photo { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%); mask-image: linear-gradient(to bottom, transparent 0, #000 22%); }
+@media (min-width: 1024px) {
+  .landing-hero-photo { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 26%); mask-image: linear-gradient(to right, transparent 0, #000 26%); }
+  [dir="rtl"] .landing-hero-photo { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 26%); mask-image: linear-gradient(to left, transparent 0, #000 26%); }
+}
+.offer-photo { -webkit-mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.35) 30%, #000 60%); mask-image: linear-gradient(to right, transparent 0, rgb(0 0 0 / 0.35) 30%, #000 60%); }
+@media (min-width: 640px) { .offer-photo { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 35%); mask-image: linear-gradient(to right, transparent 0, #000 35%); } }
+.why-photo { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40%); mask-image: linear-gradient(to right, transparent 0, #000 40%); }
+[dir="rtl"] .offer-photo, [dir="rtl"] .why-photo { transform: scaleX(-1); }

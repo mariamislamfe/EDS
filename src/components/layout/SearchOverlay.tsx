@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useSuggest } from "./useSuggest";
 import { formatPrice, pick } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
@@ -31,9 +32,12 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
     if (q.trim()) go(`/shop?q=${encodeURIComponent(q.trim())}`);
   };
 
-  return (
+  // rendered on <body>: inside the header's glass capsule (backdrop-filter) a fixed
+  // overlay would be trapped in the capsule and show as a small white patch
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
     <>
-      {open && (
+      {(
         <div data-enter className="fixed inset-0 z-[65]">
           <div className="absolute inset-0 bg-navy-deep/40" onClick={onClose} aria-hidden />
           <div data-enter
@@ -98,6 +102,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
           </div>
         </div>
       )}
-    </>
+    </>,
+    document.body,
   );
 }

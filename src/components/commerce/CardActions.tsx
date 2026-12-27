@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Check, Eye, Plus, SlidersHorizontal } from "lucide-react";
+import { Check, Eye, Plus, ShoppingCart, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import type { CatalogProduct } from "@/lib/types";
 import { useI18n } from "@/lib/i18n/client";
@@ -10,7 +10,7 @@ export function openQuickView(slug: string) {
   window.dispatchEvent(new CustomEvent("eds:quick-view", { detail: { slug } }));
 }
 
-export function CardActions({ product: p, variant }: { product: CatalogProduct; variant: "desktop" | "mobile" | "quickview" }) {
+export function CardActions({ product: p, variant }: { product: CatalogProduct; variant: "desktop" | "mobile" | "quickview" | "cart" }) {
   const { t } = useI18n();
   const [done, setDone] = useState(false);
   const href = `/products/${encodeURIComponent(p.slug)}`;
@@ -37,6 +37,18 @@ export function CardActions({ product: p, variant }: { product: CatalogProduct; 
     setDone(true);
     setTimeout(() => setDone(false), 1400);
   };
+
+  // an outlined cart button (homepage cards); opens the options when the product has them
+  if (variant === "cart") {
+    if (!p.in_stock) return null;
+    return (
+      <button type="button" onClick={p.has_variants ? () => openQuickView(p.slug) : add}
+        className="relative z-10 grid size-11 shrink-0 place-items-center rounded-full bg-white text-navy-deep ring-1 ring-navy/15 transition-[background-color,color,transform] hover:bg-navy-deep hover:text-white active:scale-90"
+        aria-label={p.has_variants ? t.common.selectOptions : done ? t.common.added : t.common.addToCart}>
+        {done ? <Check className="size-4" /> : <ShoppingCart className="size-[1.05rem]" strokeWidth={1.8} />}
+      </button>
+    );
+  }
 
   if (variant === "mobile") {
     if (!p.in_stock) return null;

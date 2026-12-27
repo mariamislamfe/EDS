@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { browseProducts, getBanners, getDentistsTaxonomy, getSettings, getSpecialties } from "@/lib/catalog";
+import { browseProducts, getBanners, getDentistProductIds, getDentistsTaxonomy, getSettings, getSpecialties } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import type { BrowseFilters } from "@/lib/types";
@@ -22,7 +22,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 /**
- * Dentists: every product that isn't student-only, in one list. The specialty
+ * Dentists: every product that isn't student-only or a clinic device, in one list. The specialty
  * strip in the hero filters it in place (?specialty=), and the "Types" list
  * beside it narrows to a category (?category=), like Restorative → Composites.
  */
@@ -30,11 +30,12 @@ export default async function DentistsPage({ searchParams }: { searchParams: Pro
   const [sp, { t, locale }] = await Promise.all([searchParams, getI18n()]);
   const specialties = await getSpecialties();
   const spec = typeof sp.specialty === "string" ? specialties.find((s) => s.slug === sp.specialty) ?? null : null;
+  const ids = await getDentistProductIds();
   const [tax, banners, settings, facets] = await Promise.all([
     getDentistsTaxonomy(spec?.slug ?? null),
     getBanners("dentists_hero"),
     getSettings(),
-    browseProducts({ not_audience: "student", per_page: 1 }),
+    browseProducts({ ids, per_page: 1 }),
   ]);
   const banner = banners[0];
   const backdrop = banner?.image_url || settings.homeHero.dentist_image || "/home/door-dentists.webp";
@@ -61,7 +62,7 @@ export default async function DentistsPage({ searchParams }: { searchParams: Pro
       ]),
     ],
   };
-  const fixed: BrowseFilters = { not_audience: "student", ...(spec ? { specialty: spec.slug } : {}), ...(active ? { category: active.slug } : {}) };
+  const fixed: BrowseFilters = { ids, ...(spec ? { specialty: spec.slug } : {}), ...(active ? { category: active.slug } : {}) };
   const keep: Record<string, string> = { ...base, ...(active ? { category: active.slug } : {}) };
   const empty = spec && !tax.specialties[spec.slug];
   const heading = active ? pick(locale, active.name_en, active.name_ar) : specName;

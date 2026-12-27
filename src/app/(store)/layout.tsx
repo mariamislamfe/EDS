@@ -13,7 +13,7 @@ import { QuickViewHost } from "@/components/commerce/QuickViewHost";
 import { SetupNotice } from "@/components/ui/SetupNotice";
 import { MotionLayer } from "@/components/fx/MotionLayer";
 import { CinematicHost } from "@/components/fx/Cinematic";
-import { ListLauncher } from "@/components/layout/ListLauncher";
+import { ListChat } from "@/components/layout/ListChat";
 import { BackToTop } from "@/components/layout/BackToTop";
 import { MetaPixel } from "@/components/analytics/MetaPixel";
 import "@/styles/globals.css";
@@ -32,7 +32,8 @@ export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width"
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const { locale, t } = await getI18n();
-  const pixelIds = isConfigured ? (await getSettings().catch(() => null))?.metaPixel?.ids ?? [] : [];
+  const settings = isConfigured ? await getSettings().catch(() => null) : null;
+  const pixelIds = settings?.metaPixel?.ids ?? [];
   return (
     <html lang="en" dir="ltr" className={fontVariables} suppressHydrationWarning>
       <head>
@@ -52,7 +53,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           <MotionLayer />
           <CinematicHost />
           <BackToTop />
-          {isConfigured && <ListLauncher />}
+          {isConfigured && <Suspense fallback={null}><ListChat whatsapp={settings?.store.whatsapp ?? null} /></Suspense>}
           {pixelIds.length > 0 && (
             <Suspense fallback={null}>
               <MetaPixel ids={pixelIds} />

@@ -351,6 +351,7 @@ const settingSchemas = {
     // social proof under the hero; empty = hidden
     happy_clients: z.coerce.number().int().min(0).max(10_000_000).nullish().catch(null),
     rating: z.coerce.number().min(1).max(5).nullish().catch(null),
+    video_url: z.string().trim().url().max(500).nullish().or(z.literal("")).transform((v) => v || null),
   }),
   dentists_page: z.object({
     clinic_enabled: z.boolean(),
