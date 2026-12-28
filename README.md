@@ -92,5 +92,11 @@ src/lib/admin/           dashboard password/session, server actions, entity conf
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run db:migrate` | apply SQL migrations (tracked, re-runnable) |
 | `npm run db:verify` | run all migrations + an order-flow test in an in-memory Postgres |
-| `npm run import:products -- <csv> [--dry-run] [--update] [--mirror-images]` | import catalog |
+| `npm run import:products -- <csv> [--dry-run] [--update] [--allow-duplicates] [--mirror-images]` | import a Wuilt export. `--dry-run` compares it with the site (new, already there, possible duplicates) in `reports/import-compare.md` and changes nothing |
 | `npm run reset-admin-password` | reset the dashboard password to 123456 |
+
+## Payments, deposit, shipping and WhatsApp codes
+- **Paymob**: fill the four `PAYMOB_*` variables (`.env.example`), then switch “Pay online in full” on in Settings → Payment methods. Orders are marked paid only by Paymob's signed message to `/api/paymob/webhook`; the address is sent with each payment. `NEXT_PUBLIC_SITE_URL` must be the live address.
+- **Deposit**: Settings → Deposit before confirming. Off until switched on.
+- **Shipping companies**: Admin → Shipping companies (prices per governorate, on/off). Tracking and price per order are on the order's page.
+- **WhatsApp codes**: fill the `WHATSAPP_*` variables. Until then, phone sign-up and verification stay hidden. Another provider = another sender in `src/lib/whatsapp.ts`.

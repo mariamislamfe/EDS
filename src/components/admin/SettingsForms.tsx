@@ -174,42 +174,43 @@ export function CheckoutShippingForm({ checkout, shipping }: { checkout: { email
   );
 }
 
-export function MetaPixelForm({ value }: { value: { ids: string[] } }) {
-  const [ids, setIds] = useState<string[]>(value.ids?.length ? value.ids : []);
+const PIXELS = {
+  meta: { setting: "meta_pixel", name: "Meta Pixel IDs", where: "Events Manager → Data sources", example: "123456789012345", clean: /[^\d]/g, ok: /^\d{5,20}$/, error: "Meta Pixel IDs contain digits only (5 to 20)." },
+  tiktok: { setting: "tiktok_pixel", name: "TikTok Pixel IDs", where: "TikTok Ads Manager → Tools → Events", example: "C4ABC123DEF456", clean: /[^A-Za-z0-9]/g, ok: /^[A-Z0-9]{10,40}$/, error: "TikTok Pixel IDs are letters and digits, at least 10." },
+} as const;
+
+function PixelList({ kind, value }: { kind: keyof typeof PIXELS; value: string[] }) {
+  const p = PIXELS[kind];
+  const [ids, setIds] = useState(value);
   const [error, setError] = useState<string | null>(null);
-  const { pending, save } = useSaver("meta_pixel");
-  const clean = ids.map((x) => x.trim()).filter(Boolean);
+  const { pending, save } = useSaver(p.setting);
   return (
-    <Card title="Meta Pixel">
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (clean.some((x) => !/^\d{5,20}$/.test(x))) { setError("Pixel IDs contain digits only."); return; }
-          setError(null);
-          save({ ids: clean });
-        }}
-      >
-        <p className="text-sm text-muted">
-          Add up to 5 Pixel IDs (Events Manager → Data sources). The storefront sends PageView, AddToCart, InitiateCheckout and Purchase
-          (with order value and order number). Leave empty to turn tracking off.
-        </p>
-        {ids.map((id, i) => (
-          <div key={i} className="flex gap-2">
-            <input
-              className="field max-w-xs font-mono" inputMode="numeric" placeholder="e.g. 123456789012345" value={id}
-              aria-label={`Pixel ID ${i + 1}`} aria-invalid={id.trim() !== "" && !/^\d{5,20}$/.test(id.trim())}
-              onChange={(e) => setIds(ids.map((x, j) => (j === i ? e.target.value.replace(/[^\d]/g, "") : x)))}
-            />
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setIds(ids.filter((_, j) => j !== i))}>Remove</button>
-          </div>
-        ))}
-        {ids.length < 5 && (
-          <button type="button" className="btn btn-ghost btn-sm w-fit" onClick={() => setIds([...ids, ""])}>+ Add Pixel ID</button>
-        )}
-        {error && <p className="text-sm text-danger">{error}</p>}
-        <SaveBtn pending={pending} />
-      </form>
+    <form className="flex flex-col gap-3" onSubmit={(e) => {
+      e.preventDefault();
+      const clean = ids.map((x) => x.trim()).filter(Boolean);
+      if (clean.some((x) => !p.ok.test(x))) { setError(p.error); return; }
+      setError(null); save({ ids: clean });
+    }}>
+      <div><p className="font-medium text-navy">{p.name}</p><p className="text-sm text-muted">{p.where}. Up to 5.</p></div>
+      {ids.map((id, i) => (
+        <div key={i} className="flex gap-2">
+          <input className="field max-w-xs" dir="ltr" inputMode={kind === "meta" ? "numeric" : "text"} placeholder={`e.g. ${p.example}`} value={id} aria-label={`${p.name} ${i + 1}`}
+            aria-invalid={id !== "" && !p.ok.test(id)} onChange={(e) => setIds(ids.map((x, j) => (j === i ? e.target.value.replace(p.clean, "").toUpperCase() : x)))} />
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setIds(ids.filter((_, j) => j !== i))}>Remove</button>
+        </div>
+      ))}
+      {ids.length < 5 && <button type="button" className="btn btn-ghost btn-sm w-fit" onClick={() => setIds([...ids, ""])}>+ Add an ID</button>}
+      {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      <SaveBtn pending={pending} />
+    </form>
+  );
+}
+
+export function PixelsForm({ meta, tiktok }: { meta: string[]; tiktok: string[] }) {
+  return (
+    <Card title="Tracking pixels">
+      <p className="mb-5 text-sm text-muted">The storefront reports page views, add to cart, checkout and each order (once, with its value and order number). Empty = no tracking.</p>
+      <div className="grid gap-8 md:grid-cols-2"><PixelList kind="meta" value={meta} /><PixelList kind="tiktok" value={tiktok} /></div>
     </Card>
   );
 }
@@ -221,7 +222,7 @@ export function PasswordForm() {
   const [pending, start] = useTransition();
   const input = (k: keyof typeof v, label: string, help?: string) => (
     <Field label={label} help={help}>
-      <input className="field" type="password" dir="ltr" required minLength={k === "current" ? 1 : 6}
+      <input className="field" type="password" dir="ltr" required minLength={k === "current" ? 1 : 8}
         autoComplete={k === "current" ? "current-password" : "new-password"} value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
     </Field>
   );
@@ -234,8 +235,8 @@ export function PasswordForm() {
           if (r.ok) { toast("Password changed — other devices were signed out"); setV(empty); } else toast(r.error, "error");
         });
       }}>
-        {input("current", "Current password", "The default is 123456")}
-        {input("next", "New password", "At least 6 characters")}
+        {input("current", "Current password")}
+        {input("next", "New password", "At least 8 characters")}
         {input("confirm", "Repeat new password")}
         <SaveBtn pending={pending} />
       </form>

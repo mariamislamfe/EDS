@@ -1,7 +1,8 @@
 /**
  * Import the exported store CSV into the Neon database.
  *
- *   npm run import:products -- ./data/products.csv --dry-run
+ *   npm run import:products -- ./data/products.csv --dry-run          # preview: compares with the site, writes nothing to it
+ *   npm run import:products -- ./data/products.csv --allow-duplicates  # also add products whose name or SKU is already on the site
  *   npm run import:products -- ./data/products.csv
  *   npm run import:products -- ./data/products.csv --update          # overwrite already-imported products
  *   npm run import:products -- ./data/products.csv --mirror-images   # copy images into Neon Object Storage
@@ -14,6 +15,7 @@ import pg from "pg";
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
+import { compare, type Current } from "./lib/duplicates";
 import { buildReport, parseCsv, transform, slugify, type ProductRecord } from "./lib/transform";
 
 config({ path: ".env.local" });
@@ -23,6 +25,7 @@ const args = process.argv.slice(2);
 const file = args.find((a) => !a.startsWith("--"));
 const DRY = args.includes("--dry-run");
 const UPDATE = args.includes("--update");
+const DUPLICATES = args.includes("--allow-duplicates");
 const MIRROR = args.includes("--mirror-images");
 
 if (!file) {
@@ -38,12 +41,20 @@ async function main() {
   writeFileSync("reports/import-report.md", buildReport(result, basename(file!), rows.length));
   writeFileSync("reports/import-preview.json", JSON.stringify(result.products, null, 2));
   console.log(`Parsed ${rows.length} rows → ${result.products.length} products. Report: reports/import-report.md`);
-  if (DRY) return;
-
   const url = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
-  if (!url) throw new Error("Set DATABASE_URL in .env.local");
+  if (!url) { if (DRY) { console.log("No DATABASE_URL: the comparison with the site was skipped."); return; } throw new Error("Set DATABASE_URL in .env.local"); }
   const db = new pg.Client({ connectionString: url });
   await db.connect();
+
+  // what is new, what is already there, and what looks like a product the site has under another link
+  const site = (await db.query<Current>(`select p.id, p.legacy_handle, p.slug, p.sku, p.name_en, p.name_ar, p.price::float8 as price,
+      (select count(*)::int from product_images i where i.product_id = p.id) as images, (select count(*)::int from product_variants v where v.product_id = p.id) as variants from products p`)).rows;
+  const compared = compare(result.products, site);
+  writeFileSync("reports/import-compare.md", compareReport(compared));
+  const count = (k: string) => compared.filter((c) => c.match.kind === k).length;
+  console.log(`${count("new")} new, ${count("imported")} already on the site, ${count("duplicate")} possible duplicates. Details: reports/import-compare.md`);
+  if (DRY) { await db.end(); console.log("Preview only: nothing was changed."); return; }
+  const duplicates = new Set(DUPLICATES ? [] : compared.filter((c) => c.match.kind === "duplicate").map((c) => c.item.legacy_handle));
 
   const lookup = async (table: string) =>
     new Map((await db.query<{ id: string; slug: string }>(`select id, slug from ${table}`)).rows.map((r) => [r.slug, r.id]));
@@ -66,7 +77,7 @@ async function main() {
   let created = 0, updated = 0, skipped = 0, failed = 0;
   for (const p of result.products) {
     const existingId = byHandle.get(p.legacy_handle);
-    if (existingId && !UPDATE) { skipped++; continue; }
+    if ((existingId && !UPDATE) || duplicates.has(p.legacy_handle)) { skipped++; continue; }
     try {
       const images = MIRROR ? await mirrorImages(p) : p.images;
       await db.query("begin");
@@ -87,7 +98,17 @@ async function main() {
     }
   }
   await db.end();
-  console.log(`\nDone. ${created} created, ${updated} updated, ${skipped} already imported (use --update to overwrite), ${failed} failed.`);
+  console.log(`\nDone. ${created} created, ${updated} updated, ${skipped} skipped (already there or possible duplicates), ${failed} failed.`);
+}
+
+function compareReport(rows: ReturnType<typeof compare<ProductRecord>>) {
+  const name = (p: ProductRecord) => p.name_en ?? p.name_ar ?? p.legacy_handle;
+  const section = (title: string, lines: string[]) => `## ${title} (${lines.length})\n${lines.map((l) => `- ${l}`).join("\n") || "- none"}\n`;
+  return ["# Export compared with the site", "",
+    section("New: will be added", rows.flatMap(({ item: p, match: m }) => m.kind === "new" ? [`${name(p)}: EGP ${p.price}, ${p.images.length} photos, ${p.variants.length} options, categories: ${p.category_slugs.join(", ") || "none, needs one"}, ${p.is_published ? "visible" : "hidden"}`] : [])),
+    section("Possible duplicates: not added unless --allow-duplicates", rows.flatMap(({ item: p, match: m }) => m.kind === "duplicate" ? [`${name(p)} (EGP ${p.price}) ↔ on the site: ${m.current.name_en ?? m.current.name_ar} (EGP ${m.current.price}), ${m.why}`] : [])),
+    section("Already on the site and different: left as they are; --update replaces them with the export", rows.flatMap(({ item: p, match: m }) => m.kind === "imported" && m.changes.length ? [`${name(p)}: ${m.changes.join("; ")}`] : [])),
+    `Already on the site and the same: ${rows.filter((r) => r.match.kind === "imported" && !r.match.changes.length).length}`, ""].join("\n");
 }
 
 async function upsertProduct(

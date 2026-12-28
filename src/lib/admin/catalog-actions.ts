@@ -350,6 +350,7 @@ const settingSchemas = {
     enabled: z.boolean(), percent: z.coerce.number().min(1).max(100), include_shipping: z.boolean(), instructions_en: z.string().trim().max(1000),
   }),
   home_sections: z.record(z.string(), z.boolean()),
+  tiktok_pixel: z.object({ ids: z.array(z.string().trim().toUpperCase().regex(/^[A-Z0-9]{10,40}$/, "TikTok Pixel IDs contain letters and digits only")).max(5).transform((v) => [...new Set(v)]) }),
   meta_pixel: z.object({ ids: z.array(z.string().trim().regex(/^\d{5,20}$/, "Pixel IDs contain digits only")).max(5) }),
   home_hero: z.object({
     title_en: z.string().max(160), title_ar: z.string().max(160), subtitle_en: z.string().max(400), subtitle_ar: z.string().max(400),

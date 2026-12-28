@@ -340,7 +340,7 @@ export function transform(rows: CsvRow[]) {
     const name_ar = arabicTitle ? title : null;
 
     // slug
-    let base = slugify(LATIN.test(handle) && !ARABIC.test(handle) ? handle : title);
+    const base = slugify(LATIN.test(handle) && !ARABIC.test(handle) ? handle : title);
     let slug = base;
     for (let i = 2; usedSlugs.has(slug); i++) slug = `${base}-${i}`;
     usedSlugs.add(slug);

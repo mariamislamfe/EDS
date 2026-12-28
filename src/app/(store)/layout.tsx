@@ -18,7 +18,7 @@ import { BackToTop } from "@/components/layout/BackToTop";
 import { FirstOrderPopup } from "@/components/layout/FirstOrderPopup";
 import { getCustomer } from "@/lib/customer/auth";
 import type { FirstOrderOffer } from "@/lib/types";
-import { MetaPixel } from "@/components/analytics/MetaPixel";
+import { Pixels } from "@/components/analytics/Pixels";
 import "@/styles/globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -41,7 +41,7 @@ async function OfferForVisitors({ offer }: { offer: FirstOrderOffer }) {
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const { locale, t } = await getI18n();
   const settings = isConfigured ? await getSettings().catch(() => null) : null;
-  const pixelIds = settings?.metaPixel?.ids ?? [];
+  const meta = settings?.metaPixel?.ids ?? [], tiktok = settings?.tiktokPixel?.ids ?? [];
   return (
     <html lang="en" dir="ltr" className={fontVariables} suppressHydrationWarning>
       <head>
@@ -63,9 +63,9 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           <BackToTop />
           {settings?.firstOrderOffer?.enabled && <Suspense fallback={null}><OfferForVisitors offer={settings.firstOrderOffer} /></Suspense>}
           {isConfigured && <Suspense fallback={null}><ListChat whatsapp={settings?.store.whatsapp ?? null} /></Suspense>}
-          {pixelIds.length > 0 && (
+          {meta.length + tiktok.length > 0 && (
             <Suspense fallback={null}>
-              <MetaPixel ids={pixelIds} />
+              <Pixels meta={meta} tiktok={tiktok} />
             </Suspense>
           )}
         </I18nProvider>

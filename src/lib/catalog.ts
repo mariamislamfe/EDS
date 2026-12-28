@@ -304,6 +304,7 @@ export const getSettings = cached("settings", async () => {
     firstOrderOffer: (map.first_order_offer ?? null) as FirstOrderOffer | null,
     deposit: (map.deposit ?? { enabled: false, percent: 20, include_shipping: true, instructions_en: "" }) as DepositSettings,
     homeSections: (map.home_sections ?? {}) as Record<string, boolean>,
+    tiktokPixel: (map.tiktok_pixel ?? { ids: [] }) as { ids: string[] },
     metaPixel: (map.meta_pixel ?? { ids: [] }) as { ids: string[] },
     dentistsPage: { ...DENTISTS_PAGE_DEFAULTS, ...((map.dentists_page ?? {}) as Partial<DentistsPageSettings>) },
     homeHero: (map.home_hero ?? {}) as { title_en?: string; title_ar?: string; subtitle_en?: string; subtitle_ar?: string; student_image?: string | null; dentist_image?: string | null; clinic_image?: string | null; happy_clients?: number | null; rating?: number | null },

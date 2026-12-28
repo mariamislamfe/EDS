@@ -20,10 +20,10 @@ export async function adminLogout() {
 }
 
 export async function updateAdminPassword(input: { current: string; next: string; confirm: string }): Promise<{ ok: true } | { ok: false; error: string }> {
-  const p = z.object({ current: z.string().min(1).max(200), next: z.string().min(6).max(200), confirm: z.string() }).safeParse(input);
+  const p = z.object({ current: z.string().min(1).max(200), next: z.string().min(8).max(200), confirm: z.string() }).safeParse(input);
   if (!p.success) {
     const f = p.error.issues[0].path[0];
-    return { ok: false, error: f === "next" ? "The new password must be at least 6 characters." : "Fill in all fields." };
+    return { ok: false, error: f === "next" ? "The new password must be at least 8 characters." : "Fill in all fields." };
   }
   if (p.data.next !== p.data.confirm) return { ok: false, error: "The new passwords don't match." };
   try {

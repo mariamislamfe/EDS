@@ -44,3 +44,4 @@ next-env.d.ts
 
 # import artefacts
 /reports/import-preview.json
+/reports/import-compare.md
