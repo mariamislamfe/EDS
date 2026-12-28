@@ -2,7 +2,8 @@ import { adminSignInOptions, getAdminSession, getTeam, requireStaffPage } from "
 import { q } from "@/lib/db";
 import { loadEntityRows } from "@/components/admin/EntityPage";
 import { EntityManager } from "@/components/admin/EntityManager";
-import { CheckoutShippingForm, MetaPixelForm, PasswordForm, PaymentsForm, StoreForm, TeamForm } from "@/components/admin/SettingsForms";
+import { paymobReady } from "@/lib/paymob";
+import { CheckoutShippingForm, DepositForm, MetaPixelForm, PasswordForm, PaymentsForm, StoreForm, TeamForm } from "@/components/admin/SettingsForms";
 import { PageHeader } from "@/components/admin/ui";
 import type { PaymentMethod, StoreSettings } from "@/lib/types";
 
@@ -22,6 +23,7 @@ export default async function SettingsAdmin() {
       <div className="flex flex-col gap-6">
         <StoreForm value={get<StoreSettings>("store", {} as StoreSettings)} />
         <PaymentsForm value={get<PaymentMethod[]>("payment_methods", [])} />
+        <DepositForm online={paymobReady} value={get("deposit", { enabled: false, percent: 20, include_shipping: true, instructions_en: "" })} />
         <MetaPixelForm value={get<{ ids: string[] }>("meta_pixel", { ids: [] })} />
         <TeamForm emails={team.emails} fromEnv={team.fromEnv} google={team.google} me={session?.via === "google" ? session.email : null} />
         {opts.password && <PasswordForm />}

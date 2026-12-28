@@ -448,6 +448,7 @@ export async function updateOrderStatus(orderId: string, status: string, note: s
     await q(`select public.set_order_status($1, $2::order_status, $3, $4)`, [p.data.orderId, p.data.status, p.data.note, null]);
     return { ok: true };
   } catch (e) {
+    if (String((e as Error).message).includes("deposit_unpaid")) return { ok: false, error: "The deposit isn't paid yet, so this order can't be confirmed or shipped. Record the payment first." };
     return fail(e);
   }
 }
@@ -457,7 +458,21 @@ export async function updatePaymentStatus(orderId: string, status: string): Prom
   const p = z.object({ orderId: uuid, status: z.enum(["unpaid", "pending_verification", "paid", "refunded"]) }).safeParse({ orderId, status });
   if (!p.success) return { ok: false, error: "Invalid payment status" };
   try {
-    await q(`update orders set payment_status = $2::payment_status where id = $1`, [p.data.orderId, p.data.status]);
+    await tx(async (c) => {
+      const o = (await c.query<{ total: number; paid_total: number }>(`select total, paid_total from orders where id = $1 for update`, [p.data.orderId])).rows[0];
+      if (!o) throw new Error("Order not found");
+      // money is always a line in the payments list; the status follows it
+      if (p.data.status === "paid") {
+        if (o.total > o.paid_total) await c.query(`select record_manual_payment($1, $2, 'Marked as paid', 'dashboard')`, [p.data.orderId, o.total - o.paid_total]);
+      } else if (p.data.status === "refunded") {
+        const back = await c.query(`update order_payments set status = 'refunded', settled_at = now() where order_id = $1 and status = 'paid'`, [p.data.orderId]);
+        if (back.rowCount) await c.query(`select sync_order_payment($1)`, [p.data.orderId]);
+        else await c.query(`update orders set payment_status = 'refunded', paid_total = 0 where id = $1`, [p.data.orderId]);
+      } else {
+        if (o.paid_total > 0) throw new Error("Money is recorded on this order. Undo that payment first, or choose Refunded.");
+        await c.query(`update orders set payment_status = $2::payment_status where id = $1`, [p.data.orderId, p.data.status]);
+      }
+    });
     return { ok: true };
   } catch (e) {
     return fail(e);

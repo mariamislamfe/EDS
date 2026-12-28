@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { saveSetting } from "@/lib/admin/catalog-actions";
 import { saveTeam, updateAdminPassword } from "@/lib/admin/session-actions";
-import type { FirstOrderOffer, PaymentMethod, StoreSettings } from "@/lib/types";
+import type { DepositSettings, FirstOrderOffer, PaymentMethod, StoreSettings } from "@/lib/types";
 import type { DentistsPageSettings } from "@/lib/catalog";
 import { Card, Field, ImageInput, Toggle, useToast } from "./ui";
 
@@ -125,7 +125,7 @@ export function PaymentsForm({ value }: { value: PaymentMethod[] }) {
   return (
     <Card title="Payment methods">
       <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); save(v); }}>
-        <p className="text-sm text-muted">These are manual methods: customers choose one at checkout and you confirm payment yourself, then mark the order as paid. Online card payments need a payment provider account (see README → Payments).</p>
+        <p className="text-sm text-muted">“Pay online in full” goes through Paymob and is confirmed by itself; it appears at checkout only once Paymob is connected. The others are manual: you confirm the payment yourself on the order.</p>
         {v.map((m, i) => (
           <div key={m.id} className="grid gap-3 rounded-xl border border-line p-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Toggle checked={m.enabled} onChange={(x) => upd(i, { enabled: x })} label={`${m.label_en} (${m.id})`} /></div>
@@ -135,6 +135,23 @@ export function PaymentsForm({ value }: { value: PaymentMethod[] }) {
             <Field label="Instructions (Arabic)"><textarea className="field min-h-20" dir="rtl" value={m.instructions_ar} onChange={(e) => upd(i, { instructions_ar: e.target.value })} /></Field>
           </div>
         ))}
+        <SaveBtn pending={pending} />
+      </form>
+    </Card>
+  );
+}
+
+export function DepositForm({ value, online }: { value: DepositSettings; online: boolean }) {
+  const [v, setV] = useState(value);
+  const { pending, save } = useSaver("deposit");
+  return (
+    <Card title="Deposit before confirming">
+      <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save(v); }}>
+        {!online && <p className="rounded-xl bg-warn/10 p-3 text-sm text-warn sm:col-span-2">Paymob isn&apos;t connected yet. If you switch the deposit on now, customers see the instructions below and you record each payment yourself on the order.</p>}
+        <div className="sm:col-span-2"><Toggle checked={v.enabled} onChange={(x) => setV({ ...v, enabled: x })} label="Ask for a deposit on every order" help="Also for cash on delivery. An order can't be confirmed or shipped until it is paid. Applies to new orders only." /></div>
+        <Field label="Deposit (% of the order)" help="Rounded up to a whole pound."><input className="field" type="number" min={1} max={100} value={v.percent} onChange={(e) => setV({ ...v, percent: Number(e.target.value) })} /></Field>
+        <div className="self-center"><Toggle checked={v.include_shipping} onChange={(x) => setV({ ...v, include_shipping: x })} label="Count shipping in the percentage" /></div>
+        <div className="sm:col-span-2"><Field label="How to pay without Paymob" help="Shown on the order page only while online payment isn't connected, e.g. the InstaPay address to transfer to."><textarea className="field min-h-20" maxLength={1000} value={v.instructions_en} onChange={(e) => setV({ ...v, instructions_en: e.target.value })} /></Field></div>
         <SaveBtn pending={pending} />
       </form>
     </Card>

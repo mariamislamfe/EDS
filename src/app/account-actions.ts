@@ -5,10 +5,13 @@ import { one, q } from "@/lib/db";
 import {
   clearFailures, endSession, getCustomer, hashPassword, isLocked, phoneKey, recordFailure, startSession, verifyPassword,
 } from "@/lib/customer/auth";
+import { redeemCode, sendCode } from "@/lib/customer/phone-codes";
+import { normalizePhone } from "@/lib/customer/phone";
 
 export type AccountResult = { ok: true } | { ok: false; error: string };
 
 const phone = z.string().trim().regex(/^\+?[0-9 ]{8,16}$/, "Enter a valid mobile number");
+const code = z.string().trim().regex(/^\d{6}$/);
 const password = z.string().min(6, "Password must be at least 6 characters").max(100);
 
 export async function loginCustomer(input: unknown): Promise<AccountResult> {
@@ -24,6 +27,52 @@ export async function loginCustomer(input: unknown): Promise<AccountResult> {
   await clearFailures();
   await startSession(row.id, row.session_version);
   return { ok: true };
+}
+
+const BAD_PHONE = "Enter an Egyptian mobile number, like 01012345678.";
+const CODE_ERRORS = { wrong: "That code isn't right. Check the WhatsApp message and try again.", expired: "That code has expired or was tried too many times. Ask for a new one." };
+
+/** Sends a WhatsApp code: to open an account with this number, or (signed in) to confirm it on the account. */
+export async function requestPhoneCode(input: unknown): Promise<AccountResult> {
+  const p = z.object({ phone: z.string().max(30) }).safeParse(input);
+  const number = p.success ? normalizePhone(p.data.phone) : null;
+  if (!number) return { ok: false, error: BAD_PHONE };
+  const me = await getCustomer();
+  const owner = await one<{ id: string }>(`select id from customers where phone_key = $1`, [phoneKey(number)]);
+  if (owner && owner.id !== me?.id) return { ok: false, error: me ? "This number belongs to another account." : "This number already has an account. Sign in with it instead." };
+  return sendCode(number);
+}
+
+export async function signUpWithPhone(input: unknown): Promise<AccountResult> {
+  const p = z.object({ name: z.string().trim().min(2, "Write your name").max(120), phone: z.string().max(30), password: z.string().min(8, "Use at least 8 characters for the password").max(100), code }).safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues[0].path[0] === "code" ? "Enter the 6 digits from WhatsApp." : p.error.issues[0].message };
+  const number = normalizePhone(p.data.phone);
+  if (!number) return { ok: false, error: BAD_PHONE };
+  const used = await redeemCode(number, p.data.code);
+  if (used !== "ok") return { ok: false, error: CODE_ERRORS[used] };
+  const row = await one<{ id: string; session_version: number }>(
+    `insert into customers (name, phone, phone_key, password_hash, phone_verified_at) values ($1, $2, $3, $4, now())
+     on conflict (phone_key) do nothing returning id, session_version`, [p.data.name, number, phoneKey(number), await hashPassword(p.data.password)]);
+  if (!row) return { ok: false, error: "This number already has an account. Sign in with it instead." };
+  await startSession(row.id, row.session_version);
+  return { ok: true };
+}
+
+/** An account made before codes existed (or with Google) confirms its number. */
+export async function verifyMyPhone(input: unknown): Promise<AccountResult> {
+  const me = await getCustomer();
+  if (!me) return { ok: false, error: "Please sign in again." };
+  const p = z.object({ phone: z.string().max(30), code }).safeParse(input);
+  const number = p.success ? normalizePhone(p.data.phone) : null;
+  if (!p.success || !number) return { ok: false, error: "Enter your number and the 6 digits from WhatsApp." };
+  const used = await redeemCode(number, p.data.code);
+  if (used !== "ok") return { ok: false, error: CODE_ERRORS[used] };
+  try {
+    await q(`update customers set phone = $2, phone_key = $3, phone_verified_at = now() where id = $1`, [me.id, number, phoneKey(number)]);
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "This number belongs to another account." };
+  }
 }
 
 export async function logoutCustomer() {

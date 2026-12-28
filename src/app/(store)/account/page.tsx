@@ -11,13 +11,15 @@ import { formatDate, formatPrice } from "@/lib/i18n";
 import type { OrderStatus } from "@/lib/types";
 import { logoutCustomer } from "@/app/account-actions";
 import { AuthPanel, PasswordPanel, ProfilePanel } from "@/components/account/AccountForms";
+import { VerifyPhone } from "@/components/account/PhoneCode";
+import { phoneSignUp } from "@/lib/whatsapp";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "My account", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 type OrderRow = {
-  id: string; access_token: string; order_number: string; status: OrderStatus; total: number; created_at: string;
+  id: string; access_token: string; order_number: string; status: OrderStatus; total: number; paid: number; deposit: number; created_at: string;
   item_count: number; images: string[] | null;
 };
 
@@ -45,14 +47,14 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             Ordered without an account? <Link href="/track" className="text-teal-strong underline underline-offset-4">Track it with your order number</Link>.
           </p>
         </div>
-        <AuthPanel next={safeNext} google={googleConfigured} error={error ?? null} />
+        <AuthPanel next={safeNext} google={googleConfigured} phone={phoneSignUp} error={error ?? null} />
       </div>
     );
   }
 
   const [orders, governorates] = await Promise.all([
     q<OrderRow>(
-      `select o.id, o.access_token, o.order_number, o.status, o.total, o.created_at,
+      `select o.id, o.access_token, o.order_number, o.status, o.total, o.paid_total as paid, o.deposit_required as deposit, o.created_at,
               (select coalesce(sum(quantity), 0) from order_items i where i.order_id = o.id) as item_count,
               array(select i.image_url from order_items i where i.order_id = o.id and i.image_url is not null limit 4) as images
          from orders o where o.customer_id = $1 order by o.created_at desc limit 100`, [me.id]),
@@ -101,6 +103,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
                     <span className="min-w-0 flex-1">
                       <span className="block font-mono text-sm font-medium text-navy" dir="ltr">{o.order_number}</span>
                       <span className="text-sm text-muted">{formatDate(o.created_at, locale)} · {o.item_count} {Number(o.item_count) === 1 ? "item" : "items"}</span>
+                      {(o.paid > 0 || o.deposit > 0) && o.status !== "cancelled" && o.status !== "refunded" && (
+                        <span className="block text-xs text-muted">Paid {formatPrice(o.paid, locale)} · Remaining {formatPrice(Math.max(0, o.total - o.paid), locale)}{o.paid < o.deposit && <span className="font-medium text-warn"> · Payment needed</span>}</span>
+                      )}
                     </span>
                     <span className={cn("rounded-full px-3 py-1 text-xs font-medium", TONE[o.status])}>{t.order.statuses[o.status]}</span>
                     <span className="w-28 text-end font-display font-semibold tabular-nums text-navy">{formatPrice(o.total, locale)}</span>
@@ -118,6 +123,7 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
           )}
         </section>
         <div className="flex flex-col gap-6">
+          {phoneSignUp && !me.phone_verified && <VerifyPhone phone={me.phone} />}
           <ProfilePanel customer={{ name: me.name, email: me.email ?? "", governorate_id: me.governorate_id ?? "", city: me.city ?? "", address: me.address ?? "" }}
             governorates={governorates.map((g) => ({ id: g.id, name: g.name_en }))} />
           {me.has_password && <PasswordPanel />}

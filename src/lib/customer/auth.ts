@@ -20,13 +20,13 @@ const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) =>
 
 export type Customer = {
   id: string; name: string; phone: string | null; email: string | null; avatar_url: string | null; has_password: boolean;
-  governorate_id: string | null; city: string | null; address: string | null; created_at: string;
+  governorate_id: string | null; city: string | null; address: string | null; created_at: string; phone_verified: boolean;
 };
 
 /** Egyptian numbers are written many ways (+20, 0020, 01…); the last 10 digits identify the line. */
 export const phoneKey = (phone: string) => phone.replace(/\D/g, "").slice(-10);
 
-const getSecret = cache(async (): Promise<string> => {
+export const getSecret = cache(async (): Promise<string> => {
   const row = await one<{ value: { secret: string } }>(`select value from settings where key = $1`, [SECRET_KEY]);
   if (row?.value?.secret) return row.value.secret;
   await q(`insert into settings (key, value) values ($1, $2::jsonb) on conflict (key) do nothing`,
@@ -73,7 +73,8 @@ export const getCustomer = cache(async (): Promise<Customer | null> => {
     const expected = sign(await getSecret(), `${id}.${ver}.${expStr}`);
     if (!safeEqual(Buffer.from(mac, "hex"), Buffer.from(expected, "hex"))) return null;
     return await one<Customer>(
-      `select id, name, phone, email, avatar_url, password_hash is not null as has_password, governorate_id, city, address, created_at
+      `select id, name, phone, email, avatar_url, password_hash is not null as has_password, governorate_id, city, address, created_at,
+              to_jsonb(customers) ->> 'phone_verified_at' is not null as phone_verified
          from customers where id = $1 and session_version = $2`, [id, Number(ver)]);
   } catch {
     return null;
@@ -104,7 +105,7 @@ const attempts = new Map<string, { n: number; until: number }>();
 const MAX_ATTEMPTS = 10;
 const WINDOW_MS = 15 * 60_000;
 
-async function clientKey() {
+export async function clientKey() {
   const h = await headers();
   return (h.get("x-forwarded-for")?.split(",")[0] ?? h.get("x-real-ip") ?? "local").trim();
 }

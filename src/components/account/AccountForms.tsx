@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { changeCustomerPassword, loginCustomer, updateCustomerProfile } from "@/app/account-actions";
 import { cn } from "@/lib/utils";
 import { GoogleButton } from "./GoogleButton";
+import { PhoneSignUp } from "./PhoneCode";
 
 const GOOGLE_ERRORS: Record<string, string> = {
   google_cancelled: "Google sign-in was cancelled.",
@@ -16,10 +17,11 @@ const GOOGLE_ERRORS: Record<string, string> = {
  * Sign-in: Google for everyone; the mobile number + password form stays (folded away)
  * for accounts made before Google sign-in, so nobody loses their order history.
  */
-export function AuthPanel({ next, google, error }: { next: string | null; google: boolean; error?: string | null }) {
+export function AuthPanel({ next, google, phone, error }: { next: string | null; google: boolean; phone: boolean; error?: string | null }) {
   const router = useRouter();
   const [v, setV] = useState({ phone: "", password: "" });
   const [formError, setFormError] = useState<string | null>(null);
+  const [mode, setMode] = useState<"new" | "in">("new");
   const [pending, start] = useTransition();
   const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: e.target.value });
 
@@ -47,6 +49,19 @@ export function AuthPanel({ next, google, error }: { next: string | null; google
       <button className="btn btn-primary w-full" disabled={pending}>{pending ? "Please wait…" : "Sign in"}</button>
       <p className="text-center text-xs text-muted">Forgot your password? Message us on WhatsApp and we&apos;ll reset it.</p>
     </form>
+  );
+
+  if (phone) return (
+    <div className="rounded-[2rem] border border-line bg-white p-6 shadow-[0_40px_80px_-50px_rgb(2_42_82/0.45)] sm:p-8">
+      <div className="mb-6 grid grid-cols-2 rounded-full bg-cloud p-1" role="group" aria-label="Account">
+        {([["new", "Create account"], ["in", "Sign in"]] as const).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={mode === k} onClick={() => setMode(k)} className={cn("min-h-11 rounded-full text-sm font-medium transition-colors", mode === k ? "bg-navy text-white" : "text-navy")}>{label}</button>
+        ))}
+      </div>
+      {mode === "new" ? <PhoneSignUp next={next} /> : form}
+      {google && <div className="mt-6 border-t border-line pt-6"><GoogleButton flow="customer" next={next ?? "/account"} /></div>}
+      {error && GOOGLE_ERRORS[error] && <p role="alert" className="mt-4 rounded-xl bg-danger/10 p-3 text-sm text-danger">{GOOGLE_ERRORS[error]}</p>}
+    </div>
   );
 
   return (

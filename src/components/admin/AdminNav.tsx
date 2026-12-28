@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BadgePercent, Boxes, ExternalLink, GraduationCap, LayoutDashboard, Layers, Menu, Package, PanelsTopLeft,
-  LogOut, Settings, ShoppingCart, Star, Stethoscope, Tag, X, LayoutList, ListChecks, Armchair,
+  LogOut, Truck, Settings, ShoppingCart, Star, Stethoscope, Tag, X, LayoutList, ListChecks, Armchair,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,7 @@ const GROUPS = [
   { label: "Sales", items: [
     { href: "/admin", label: "Overview", icon: LayoutDashboard, exact: true },
     { href: "/admin/orders", label: "Orders", icon: ShoppingCart },
+    { href: "/admin/shipping", label: "Shipping companies", icon: Truck },
     { href: "/admin/reviews", label: "Customer reviews", icon: Star },
   ] },
   { label: "Catalog", items: [

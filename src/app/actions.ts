@@ -5,6 +5,7 @@ import { one, tx } from "@/lib/db";
 import { getProduct, getProductsByIds, searchSuggestions } from "@/lib/catalog";
 import { LOCALE_COOKIE, isLocale } from "@/lib/i18n";
 import { getCustomer } from "@/lib/customer/auth";
+import { paymobReady } from "@/lib/paymob";
 
 const cartItem = z.object({
   type: z.enum(["product", "bundle"]),
@@ -39,16 +40,30 @@ export interface Quote {
   total: number;
   coupon_valid: boolean;
   coupon_message: string | null;
+  /** the first-order offer, when this customer gets it */
+  offer: "percent" | "free_shipping" | null;
+  offer_amount: number;
+  /** shipping companies that deliver to the chosen governorate; fee null = confirmed by phone */
+  carriers: QuoteCarrier[];
+  carrier: QuoteCarrier | null;
+  /** to pay before the order is confirmed; 0 = nothing */
+  deposit: number;
+  deposit_percent: number;
 }
+export interface QuoteCarrier { id: string; name_en: string; name_ar: string | null; logo_url: string | null; fee: number | null; delivery_time: string | null }
 
-export async function quoteCart(input: { items: unknown; coupon?: string | null; governorateId?: string | null }): Promise<Quote | { error: string }> {
+export async function quoteCart(input: { items: unknown; coupon?: string | null; governorateId?: string | null; carrierId?: string | null; phone?: string | null }): Promise<Quote | { error: string }> {
   const items = cartItems.safeParse(input.items);
   if (!items.success) return { error: "invalid_cart" };
   const coupon = z.string().max(40).nullish().parse(input.coupon) ?? null;
   const gov = z.string().uuid().nullish().safeParse(input.governorateId);
+  const carrier = z.string().uuid().nullish().safeParse(input.carrierId);
+  const phone = z.string().max(30).nullish().safeParse(input.phone);
   try {
-    const row = await one<{ q: Quote }>(`select public.quote_cart($1::jsonb, $2, $3::uuid) as q`,
-      [JSON.stringify(items.data), coupon, gov.success ? gov.data ?? null : null]);
+    // who is asking comes from the session, never from the browser: the first-order offer depends on it
+    const me = await getCustomer();
+    const row = await one<{ q: Quote }>(`select public.quote_cart($1::jsonb, $2, $3::uuid, $4::uuid, $5::uuid, $6) as q`,
+      [JSON.stringify(items.data), coupon, gov.success ? gov.data ?? null : null, me?.id ?? null, carrier.success ? carrier.data ?? null : null, phone.success ? phone.data ?? null : null]);
     return row!.q;
   } catch (e) {
     console.error("[quoteCart]", e);
@@ -62,6 +77,9 @@ const checkoutSchema = z.object({
   items: cartItems.min(1),
   payment_method: z.string().min(1).max(40),
   coupon_code: z.string().max(40).nullish(),
+  carrier_id: z.string().uuid().nullish(),
+  /** the total the customer saw; the server refuses if its own differs */
+  expected_total: z.number().nonnegative().optional(),
   customer: z.object({
     name: z.string().trim().min(2).max(120),
     phone: z.string().trim().regex(/^\+?[0-9 ]{8,16}$/),
@@ -101,6 +119,7 @@ export async function placeOrder(input: unknown): Promise<{ ok: true; id: string
   if (tooManyOrders(ip)) return { ok: false, error: "rate_limited" };
   const { idempotency_key: key, ...order } = parsed.data;
   const me = await getCustomer();
+  if (order.payment_method === "paymob" && !paymobReady) return { ok: false, error: "invalid_payment_method" };
   try {
     type Placed = { id: string; access_token: string; order_number: string };
     const r = await tx(async (c): Promise<Placed & { repeat?: boolean }> => {
@@ -110,15 +129,14 @@ export async function placeOrder(input: unknown): Promise<{ ok: true; id: string
         const prev = (await c.query<Placed>(`select id, access_token, order_number from orders where idempotency_key = $1`, [key])).rows[0];
         if (prev) return { ...prev, repeat: true };
       }
-      const placed = (await c.query<{ o: Placed }>(`select public.place_order($1::jsonb, null) as o`, [JSON.stringify(order)])).rows[0].o;
+      const placed = (await c.query<{ o: Placed }>(`select public.place_order($1::jsonb, null) as o`, [JSON.stringify({ ...order, customer_id: me?.id ?? null })])).rows[0].o;
       if (key) await c.query(`update orders set idempotency_key = $1 where id = $2`, [key, placed.id]);
       return placed;
     });
     if (r.repeat) return { ok: true, id: r.id, token: r.access_token, number: r.order_number, account: Boolean(me) };
     const customerId = me?.id ?? null;
     if (customerId) {
-      await one(`update orders set customer_id = $1 where id = $2`, [customerId, r.id]);
-      // remember the delivery details on the account (a Google account gets its mobile number here)
+      // remember the delivery details on the account
       await one(`update customers set phone = coalesce(phone, $5), governorate_id = coalesce(governorate_id, $2), city = coalesce(city, $3), address = coalesce(address, $4) where id = $1`,
         [customerId, order.customer.governorate_id, order.customer.city, order.customer.address, order.customer.phone]);
     }

@@ -94,6 +94,7 @@ const en = {
     lineError_choose_variant: "Option no longer available — remove it and choose again.",
     couponError_invalid: "This code isn't valid.", couponError_expired: "This code has expired.",
     couponError_not_started: "This code isn't active yet.", couponError_exhausted: "This code has been fully used.",
+    couponError_offer_better: "Your first-order discount is bigger, so it is used instead of this code.",
     couponError_min_subtotal: "Spend at least {n} EGP to use this code.", updating: "Updating prices…",
   },
   checkout: {
@@ -102,6 +103,7 @@ const en = {
     city: "City / area", address: "Detailed address", addressHint: "Street, building, floor, apartment, landmark",
     notes: "Order notes", notesHint: "Anything we should know about delivery", placeOrder: "Place order", placing: "Placing order…",
     paymentNote: "You'll pay using the method you choose here — no card details are collected on this site.",
+    paymentNoteOnline: "Online payments open on Paymob's secure page. Card details are never entered or stored on this site.",
     errors: {
       invalid_name: "Enter your full name.", invalid_phone: "Enter a valid mobile number (e.g. 01xxxxxxxxx).",
       invalid_city: "Enter your city or area.", invalid_address: "Enter a detailed delivery address.",
@@ -232,6 +234,7 @@ const ar: Dictionary = {
     lineError_choose_variant: "هذا الاختيار لم يعد متاحًا — احذفه واختر مرة أخرى.",
     couponError_invalid: "الكود غير صحيح.", couponError_expired: "انتهت صلاحية الكود.",
     couponError_not_started: "الكود لم يبدأ بعد.", couponError_exhausted: "تم استخدام الكود بالكامل.",
+    couponError_offer_better: "خصم أول طلب أكبر، فتم استخدامه بدل الكود.",
     couponError_min_subtotal: "الحد الأدنى لاستخدام الكود {n} ج.م.", updating: "جارٍ تحديث الأسعار…",
   },
   checkout: {
@@ -240,6 +243,7 @@ const ar: Dictionary = {
     city: "المدينة / المنطقة", address: "العنوان بالتفصيل", addressHint: "الشارع، رقم العمارة، الدور، الشقة، علامة مميزة",
     notes: "ملاحظات الطلب", notesHint: "أي معلومة تساعدنا في التوصيل", placeOrder: "تأكيد الطلب", placing: "جارٍ تأكيد الطلب…",
     paymentNote: "هتدفع بالطريقة اللي تختارها هنا — الموقع لا يطلب أي بيانات بطاقات.",
+    paymentNoteOnline: "الدفع الأونلاين بيفتح على صفحة Paymob الآمنة، وبيانات البطاقة لا تُكتب ولا تُحفظ على الموقع.",
     errors: {
       invalid_name: "اكتب اسمك بالكامل.", invalid_phone: "اكتب رقم موبايل صحيح (مثال: 01xxxxxxxxx).",
       invalid_city: "اكتب المدينة أو المنطقة.", invalid_address: "اكتب عنوان التوصيل بالتفصيل.",

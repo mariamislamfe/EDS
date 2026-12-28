@@ -7,6 +7,7 @@ import { one, q } from "@/lib/db";
 import { formatPrice } from "@/lib/i18n";
 import { Badge, Card, PageHeader } from "@/components/admin/ui";
 import { OrderControls } from "@/components/admin/OrderControls";
+import { OrderPayments, OrderShipping, type PaymentRow } from "@/components/admin/OrderMoney";
 import { statusTone } from "@/components/admin/status";
 
 export const metadata = { title: "Order" };
@@ -17,13 +18,16 @@ export default async function OrderAdmin({ params }: { params: Promise<{ id: str
   await requireStaffPage();
   type Order = { id: string; order_number: string; status: string; payment_status: string; payment_method: string; created_at: Date; subtotal: number;
     discount_total: number; shipping_total: number; shipping_pending: boolean; total: number; coupon_code: string | null; phone: string; email: string | null;
-    customer_name: string; address: string; city: string; governorate_name: string; notes: string | null; user_id: string | null };
+    customer_name: string; address: string; city: string; governorate_name: string; notes: string | null; user_id: string | null; customer_id: string | null;
+    deposit_required: number; paid_total: number; carrier_id: string | null; carrier_name: string | null; tracking_number: string | null; shipment_status: string | null; offer_kind: string | null };
   type Item = { id: string; name: string; image_url: string | null; product_id: string | null; bundle_id: string | null; variant_label: string | null;
     sku: string | null; quantity: number; unit_price: number; line_total: number };
-  const [o, items, history] = await Promise.all([
+  const [o, items, history, payments, carriers] = await Promise.all([
     one<Order>(`select * from orders where id = $1`, [id]),
     q<Item>(`select * from order_items where order_id = $1 order by name`, [id]),
     q<{ status: string; note: string | null; created_at: Date }>(`select status, note, created_at from order_status_history where order_id = $1 order by created_at desc`, [id]),
+    q<Omit<PaymentRow, "created_at"> & { created_at: Date }>(`select id, provider, kind, amount, status, provider_ref, note, created_by, created_at from order_payments where order_id = $1 order by created_at`, [id]),
+    q<{ id: string; name_en: string }>(`select id, name_en from carriers order by sort_order, created_at`),
   ]);
   if (!o) notFound();
   const egp = (n: number) => formatPrice(Number(n), "en");
@@ -54,7 +58,7 @@ export default async function OrderAdmin({ params }: { params: Promise<{ id: str
             </ul>
             <dl className="mt-4 grid grid-cols-2 gap-y-1.5 border-t border-line pt-4 text-sm">
               <dt className="text-muted">Subtotal</dt><dd className="text-right tabular-nums">{egp(o.subtotal)}</dd>
-              {Number(o.discount_total) > 0 && <><dt className="text-muted">Discount {o.coupon_code && `(${o.coupon_code})`}</dt><dd className="text-right tabular-nums text-success">−{egp(o.discount_total)}</dd></>}
+              {Number(o.discount_total) > 0 && <><dt className="text-muted">{o.offer_kind === "percent" ? "First-order discount" : "Discount"} {o.coupon_code && `(${o.coupon_code})`}</dt><dd className="text-right tabular-nums text-success">−{egp(o.discount_total)}</dd></>}
               <dt className="text-muted">Shipping</dt><dd className="text-right tabular-nums">{o.shipping_pending ? <Badge tone="warn">Confirm by phone</Badge> : egp(o.shipping_total)}</dd>
               <dt className="font-medium">Total</dt><dd className="text-right text-base font-semibold tabular-nums text-navy">{egp(o.total)}</dd>
             </dl>
@@ -73,6 +77,9 @@ export default async function OrderAdmin({ params }: { params: Promise<{ id: str
         </div>
         <div className="flex flex-col gap-6">
           <OrderControls orderId={o.id} status={o.status} paymentStatus={o.payment_status} />
+          <OrderPayments orderId={o.id} total={o.total} paid={o.paid_total} deposit={o.deposit_required} payments={payments.map((p) => ({ ...p, created_at: p.created_at.toISOString() }))} />
+          <OrderShipping key={`${o.carrier_id}-${o.shipping_total}`} orderId={o.id} carriers={carriers}
+            value={{ carrier: o.carrier_id, carrierName: o.carrier_name, tracking: o.tracking_number, shipment: o.shipment_status, fee: o.shipping_total, pending: o.shipping_pending }} />
           <Card title="Customer">
             <div className="flex flex-col gap-1 text-sm">
               <p className="font-medium">{o.customer_name}</p>
@@ -84,7 +91,7 @@ export default async function OrderAdmin({ params }: { params: Promise<{ id: str
               {o.notes && <><p className="mt-3 text-muted">Notes</p><p dir="auto" className="whitespace-pre-line">{o.notes}</p></>}
               <p className="mt-3 text-muted">Payment method</p>
               <p>{o.payment_method}</p>
-              {o.user_id ? <p className="mt-3 text-xs text-muted">Placed by a signed-in customer</p> : <p className="mt-3 text-xs text-muted">Guest checkout</p>}
+              {o.user_id || o.customer_id ? <p className="mt-3 text-xs text-muted">Placed by a signed-in customer</p> : <p className="mt-3 text-xs text-muted">Guest checkout</p>}
             </div>
           </Card>
         </div>

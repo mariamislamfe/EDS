@@ -15,8 +15,8 @@ export default async function OrdersAdmin({ searchParams }: { searchParams: Prom
   const status = ORDER_STATUSES.includes(sp.status as never) ? sp.status! : null;
   const term = sp.q?.trim() || null;
   const data = await q<{ id: string; order_number: string; customer_name: string; phone: string; governorate_name: string; status: string;
-    payment_method: string; payment_status: string; total: number; created_at: Date; full_count: number }>(
-    `select id, order_number, customer_name, phone, governorate_name, status, payment_method, payment_status, total, created_at,
+    payment_method: string; payment_status: string; total: number; paid_total: number; deposit_required: number; created_at: Date; full_count: number }>(
+    `select id, order_number, customer_name, phone, governorate_name, status, payment_method, payment_status, total, paid_total, deposit_required, created_at,
             count(*) over() as full_count
        from orders
       where ($1::text is null or status::text = $1)
@@ -59,7 +59,7 @@ export default async function OrdersAdmin({ searchParams }: { searchParams: Prom
                 <td><Badge tone={statusTone(o.status)}>{o.status}</Badge></td>
                 <td><span className="text-xs">{o.payment_method}</span> <Badge tone={statusTone(o.payment_status)}>{o.payment_status.replace("_", " ")}</Badge></td>
                 <td className="text-muted">{new Date(o.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}</td>
-                <td className="pe-4 text-right tabular-nums">{formatPrice(o.total, "en")}</td>
+                <td className="pe-4 text-right tabular-nums">{formatPrice(o.total, "en")}{(o.paid_total > 0 || o.deposit_required > 0) && <span className="block text-xs text-muted">Paid {formatPrice(o.paid_total, "en")} · Left {formatPrice(Math.max(0, o.total - o.paid_total), "en")}</span>}</td>
               </tr>
             ))}
             {!data?.length && <tr><td colSpan={7} className="py-12 text-center text-muted">No orders found.</td></tr>}

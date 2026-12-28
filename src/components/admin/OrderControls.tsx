@@ -26,17 +26,17 @@ export function OrderControls({ orderId, status, paymentStatus }: { orderId: str
             {ORDER_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </Field>
-        <Field label="Note (optional)" help="Saved in the order history, e.g. courier tracking number."><input className="field" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+        <Field label="Note (optional)" help="Saved in the order history."><input className="field" value={note} onChange={(e) => setNote(e.target.value)} /></Field>
         <button className="btn btn-primary" disabled={pending || (next === status && !note)}>Update status</button>
       </form>
       <div className="mt-5 border-t border-line pt-5">
-        <Field label="Payment status">
+        <Field label="Payment status" help="“Paid” records everything still left as received.">
           <select className="field" value={pay} onChange={(e) => {
             const v = e.target.value;
             setPay(v);
-            start(async () => { const r = await updatePaymentStatus(orderId, v); if (r.ok) { toast("Payment status updated"); router.refresh(); } else toast(r.error, "error"); });
+            start(async () => { const r = await updatePaymentStatus(orderId, v); if (r.ok) { toast("Payment status updated"); router.refresh(); } else { setPay(paymentStatus); toast(r.error, "error"); } });
           }}>
-            {PAYMENT_STATUSES.map((s) => <option key={s} value={s}>{s.replace("_", " ")}</option>)}
+            {PAYMENT_STATUSES.map((s) => <option key={s} value={s} disabled={s === "partially_paid"}>{s.replace("_", " ")}</option>)}
           </select>
         </Field>
       </div>
