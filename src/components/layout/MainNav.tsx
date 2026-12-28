@@ -57,8 +57,7 @@ export function MainNav({ years, specialties, dentistCats, clinicCats, packages 
     { href: "/students", label: "For Students", panel: "students", world: "students" },
     { href: "/dentists", label: "For Dentists", panel: "dentists", world: "dentists" },
     { href: "/clinic-setup", label: "Clinic Setup", panel: "clinic", world: "clinic" },
-    { href: "/brands", label: "Brands", panel: null },
-    { href: "/about", label: "Resources", panel: null },
+    { href: "/about", label: "About Us", panel: null },
   ];
 
   return (
@@ -212,6 +211,7 @@ function DentistsPanel({ specialties, categories }: { specialties: Item[]; categ
               <Link href={`/dentists?specialty=${encodeURIComponent(s.slug)}`} className="group/s flex items-baseline gap-3 rounded-lg py-1.5 text-white/85 hover:text-teal">
                 <span className="w-6 font-mono text-[0.7rem] text-white/40">{String(i + 1).padStart(2, "0")}</span>
                 <span className="text-[1rem] transition-transform duration-300 group-hover/s:translate-x-1">{s.name}</span>
+                {s.count ? <span className="text-xs text-white/40" dir="ltr">{s.count}</span> : null}
               </Link>
             </li>
           ))}
@@ -229,7 +229,7 @@ function DentistsPanel({ specialties, categories }: { specialties: Item[]; categ
 
 function ClinicPanel({ categories, packages }: { categories: Item[]; packages: Package[] }) {
   return (
-    <div className="grid grid-cols-[1.5fr_1fr_15rem] gap-10">
+    <div className={cn("grid gap-10", packages.length ? "grid-cols-[1.5fr_1fr_15rem]" : "grid-cols-[1fr_15rem]")}>
       <div>
         <p className="eyebrow mb-4">Equip the room</p>
         {categories.length ? (
@@ -238,9 +238,9 @@ function ClinicPanel({ categories, packages }: { categories: Item[]; packages: P
           <p className="text-sm text-white/60">Chairs, sterilisation and X-ray sections are on their way.</p>
         )}
       </div>
+      {packages.length > 0 && (
       <div>
         <p className="eyebrow mb-4">Packages</p>
-        {packages.length ? (
           <ul className="flex flex-col gap-2">
             {packages.map((p) => (
               <li key={p.slug}>
@@ -256,13 +256,12 @@ function ClinicPanel({ categories, packages }: { categories: Item[]; packages: P
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="text-sm leading-relaxed text-white/60">Ready clinic packages are being prepared — tell us your room and we&apos;ll build the list.</p>
-        )}
       </div>
+      )}
       <div className={side}>
         <SideHead label="Setup your clinic" href="/clinic-setup" title="Open your clinic" />
-        <Link href="/clinic-setup#packages" className={sideLink}>All packages</Link>
+        {packages.length > 0 && <Link href="/clinic-setup#packages" className={sideLink}>All packages</Link>}
+        <Link href="/clinic-setup?view=all" className={sideLink}>Browse all clinic equipment</Link>
         <Link href="/list-check" className={sideLink}>Send us your clinic list</Link>
         <p className="mt-auto text-sm leading-relaxed text-white/55">From the first chair to the last bur — and photos of clinics we have equipped.</p>
       </div>

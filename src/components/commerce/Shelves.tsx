@@ -15,8 +15,10 @@ export type Shelf = { id: string; title: string; href?: string; count?: number; 
  * `collapsible`: every shelf starts closed and opens its products in place when tapped,
  * which keeps a page with many shelves short.
  */
-export function Shelves({ shelves, t, locale, label, title, collapsible }: {
+export function Shelves({ shelves, t, locale, label, title, collapsible, strip = true }: {
   shelves: Shelf[]; t: Dictionary; locale: Locale; label: string; title?: React.ReactNode; collapsible?: boolean;
+  /** the sticky strip of shelf names */
+  strip?: boolean;
 }) {
   const list = shelves.filter((s) => s.products.length > 0);
   if (!list.length) return null;
@@ -35,7 +37,7 @@ export function Shelves({ shelves, t, locale, label, title, collapsible }: {
   return (
     <section aria-label={label} className="pb-10">
       {title && <div className="container-x pt-14 lg:pt-20">{title}</div>}
-      <ShelfStrip items={list.map((s) => ({ id: s.id, title: s.title }))} label={label} />
+      {strip && <ShelfStrip items={list.map((s) => ({ id: s.id, title: s.title }))} label={label} />}
       {list.map((s, i) => (
         <section key={s.id} id={`shelf-${s.id}`} aria-labelledby={`shelf-${s.id}-title`}
           className="container-x scroll-mt-20 pt-10 lg:pt-14">

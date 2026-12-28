@@ -47,17 +47,17 @@ export function MobileMenu({ t, years, specialties, clinicCats }: {
               </button>
             </div>
             <Link prefetch={false} href="/" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">{t.nav.home}</Link>
-            <Group {...groupProps("students")} title={t.nav.students} href="/students" items={years} link={(s) => `/students/${s}`} />
-            <Group {...groupProps("dentists")} title={t.nav.dentists} href="/dentists" items={specialties} link={(s) => `/dentists?specialty=${encodeURIComponent(s)}`} />
-            <Group {...groupProps("clinic")} title="Setup your clinic" href="/clinic-setup" items={clinicCats} link={(s) => `/clinic-setup?category=${encodeURIComponent(s)}`} />
-            <Link prefetch={false} href="/bundles" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">{t.nav.bundles}</Link>
-            <Link prefetch={false} href="/offers" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">Offers</Link>
-            <Link prefetch={false} href="/shop" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">{t.nav.shop}</Link>
+            <Link prefetch={false} href="/shop" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">Shop</Link>
+            <Group {...groupProps("students")} title="For Students" href="/students" items={years} link={(s) => `/students/${s}`} />
+            <Group {...groupProps("dentists")} title="For Dentists" href="/dentists" items={specialties} link={(s) => `/dentists?specialty=${encodeURIComponent(s)}`} />
+            <Group {...groupProps("clinic")} title="Clinic Setup" href="/clinic-setup" items={clinicCats} link={(s) => `/clinic-setup?category=${encodeURIComponent(s)}`} />
+            <Link prefetch={false} href="/about" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">About Us</Link>
             <div className="mt-6 flex flex-col gap-1 text-[0.95rem]">
               <Link prefetch={false} href="/account" className="py-2">My account & orders</Link>
               <Link prefetch={false} href="/track" className="py-2">{t.footer.ordersHelp}</Link>
               <Link prefetch={false} href="/wishlist" className="py-2">{t.nav.wishlist}</Link>
-              <Link prefetch={false} href="/about" className="py-2">About EDS</Link>
+              <Link prefetch={false} href="/offers" className="py-2">Offers</Link>
+              <Link prefetch={false} href="/bundles" className="py-2">{t.nav.bundles}</Link>
             </div>
           </nav>
         </div>, document.body)}

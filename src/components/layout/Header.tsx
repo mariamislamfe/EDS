@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getBundles, getCategoryCounts, getSettings, getSpecialties, getTaxonomyCounts, getYears } from "@/lib/catalog";
+import { dentistTypes, getBundles, getCategoryCounts, getDentistsTaxonomy, getSpecialties, getTaxonomyCounts, getYears } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import { HeaderActions } from "./HeaderActions";
@@ -16,25 +16,23 @@ const emptyStats = { category: {}, specialty: {}, year: {} } as Awaited<ReturnTy
 
 export async function Header() {
   const { locale, t } = await getI18n();
-  const [years, specialties, categories, settings, stats, packages] = await Promise.all([
+  const [years, specialties, categories, stats, packages, dentists] = await Promise.all([
     safe(getYears(), []), safe(getSpecialties(), []), safe(getCategoryCounts(), []),
-    safe(getSettings(), null), safe(getTaxonomyCounts(), emptyStats), safe(getBundles({ kind: "clinic_setup" }), []),
+    safe(getTaxonomyCounts(), emptyStats), safe(getBundles({ kind: "clinic_setup" }), []),
+    safe(getDentistsTaxonomy(null), { specialties: {}, categories: [] }),
   ]);
-  const ann = settings?.announcement;
-  const annText = ann?.enabled ? pick(locale, ann.text_en, ann.text_ar) : "";
-  const topCats = categories.filter((c) => !c.parent_id && c.products > 0);
 
   const navYears = years.map((y) => ({
     slug: y.slug, name: pick(locale, y.name_en, y.name_ar), number: y.number,
     tagline: pick(locale, y.tagline_en, y.tagline_ar), count: stats.year[y.slug]?.count ?? 0,
   }));
-  const navSpecs = specialties.map((s) => ({ slug: s.slug, name: pick(locale, s.name_en, s.name_ar) }));
-  const toItem = (c: (typeof topCats)[number]) => ({
+  const navSpecs = specialties.map((s) => ({ slug: s.slug, name: pick(locale, s.name_en, s.name_ar), count: dentists.specialties[s.slug] ?? 0 }));
+  const toItem = (c: (typeof categories)[number]) => ({
     slug: c.slug, name: pick(locale, c.name_en, c.name_ar),
     count: c.products, cover: c.image_url ?? stats.category[c.slug]?.covers[0] ?? null,
   });
-  // Dentists → its category strip; Setup your clinic → its own categories (Admin → Categories)
-  const dentistCats = topCats.filter((c) => c.show_for_dentists !== false).map(toItem);
+  // the same list, order and counts as the Dentists page; Setup your clinic → its own categories (Admin → Categories)
+  const dentistCats = dentistTypes(dentists.categories).map(toItem);
   // the clinic's device sections show even before they have products
   const clinicCats = categories.filter((c) => !c.parent_id && c.in_clinic_setup).map(toItem);
   const navPackages = packages.slice(0, 3).map((b) => ({
@@ -46,7 +44,6 @@ export async function Header() {
       <a href="#main" className="sr-only z-[100] rounded-full bg-navy px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         {t.nav.skip}
       </a>
-      {annText && <AnnouncementBar text={annText} href={ann?.href ?? null} />}
       <HeaderShell>
         <div className="container-x flex h-16 items-center gap-4 lg:h-[4.75rem]">
           <MobileMenu
@@ -72,43 +69,5 @@ export async function Header() {
         </div>
       </HeaderShell>
     </>
-  );
-}
-
-/**
- * Announcement bar (Admin → Content): the message scrolls across in a loop and
- * pauses under the pointer. The track holds two identical halves wider than any
- * screen, so moving it by -50% loops seamlessly. Screen readers get the text
- * once; under reduced motion it stands still.
- */
-function AnnouncementBar({ text, href }: { text: string; href: string | null }) {
-  const unit = text.length * 7.5 + 56;                     // ≈ px per message + separator
-  const copies = Math.max(4, Math.ceil(2600 / unit));      // each half outruns a 2560 px screen
-  const speed = `${Math.round((copies * unit) / 55)}s`;    // ≈ 55 px per second
-  const half = (k: number) => (
-    <span key={k} className="flex shrink-0 items-center">
-      {Array.from({ length: copies }, (_, i) => (
-        <span key={i} className="flex items-center whitespace-nowrap">
-          <span className="font-medium tracking-[0.02em]">{text}</span>
-          <span className="mx-6 size-1.5 rounded-full bg-teal" />
-        </span>
-      ))}
-    </span>
-  );
-  const track = (
-    <span aria-hidden className="marquee" dir="ltr" style={{ "--marquee-speed": speed } as React.CSSProperties}>
-      {half(0)}{half(1)}
-    </span>
-  );
-  return (
-    <div className="overflow-hidden bg-navy-deep text-[0.8rem] text-white">
-      {href ? (
-        <Link href={href} className="block py-2 hover:text-teal">
-          <span className="sr-only">{text}</span>{track}
-        </Link>
-      ) : (
-        <p className="py-2"><span className="sr-only">{text}</span>{track}</p>
-      )}
-    </div>
   );
 }

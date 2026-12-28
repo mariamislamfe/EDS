@@ -169,12 +169,11 @@ export const ENTITIES = {
   testimonials: {
     table: "testimonials", title: "Customer feedback", singular: "feedback",
     orderBy: [{ column: "sort_order" }],
-    columns: ["author", "quote", "product_id", "show_on_home", "show_on_clinic", "is_visible"],
+    columns: ["author", "quote", "product_id", "show_on_home", "is_visible"],
     fields: [
       { name: "image_url", label: "Feedback photo / screenshot", type: "image", help: "e.g. a screenshot of a WhatsApp message or a customer's photo of the product. Shown in a fixed 4:5 frame with the site's colours, so every card matches." },
       { name: "product_id", label: "Product (optional)", type: "select", optionsFrom: "products", help: "Pick the product this feedback is about: it then shows on that product's page under “From our customers”." },
       { name: "show_on_home", label: "Also show on the homepage", type: "boolean", half: true },
-      { name: "show_on_clinic", label: "Show on “Setup your clinic”", type: "boolean", half: true, help: "Feedback from clinics you equipped." },
       { name: "author", label: "Customer name", type: "text", help: "Optional. Only publish real feedback you have permission to share." },
       { name: "role_en", label: "Role (English)", type: "text", half: true, dir: "ltr", help: "e.g. 3rd-year student" },
       { name: "role_ar", label: "Role (Arabic)", type: "text", half: true, dir: "rtl" },
@@ -185,9 +184,44 @@ export const ENTITIES = {
     schema: z.object({
       image_url: optUrl, author: optText, role_en: optText, role_ar: optText, quote: optText,
       product_id: z.string().uuid().nullish().or(z.literal("")).transform((v) => v || null),
-      show_on_home: z.coerce.boolean(), show_on_clinic: z.coerce.boolean(),
+      show_on_home: z.coerce.boolean(),
       sort_order: int.default(0), is_visible: z.coerce.boolean(),
     }).refine((v) => v.image_url || v.quote, { message: "Add a photo or a quote", path: ["image_url"] }),
+  },
+  handover_photos: {
+    table: "handover_photos", title: "Handover photos", singular: "photo",
+    orderBy: [{ column: "sort_order" }, { column: "created_at", ascending: false }],
+    columns: ["image_url", "caption_en", "sort_order", "is_visible"],
+    fields: [
+      { name: "image_url", label: "Photo", type: "image", required: true, help: "Portrait photos (4:5) fit best." },
+      { name: "caption_en", label: "Caption (English)", type: "text", half: true, dir: "ltr", help: "Optional." },
+      { name: "caption_ar", label: "Caption (Arabic)", type: "text", half: true, dir: "rtl", help: "Used when there is no English caption." },
+      { name: "sort_order", label: "Sort order", type: "number", half: true, help: "Lower numbers appear first." },
+      { name: "is_visible", label: "Visible", type: "boolean", half: true },
+    ],
+    schema: z.object({
+      image_url: z.string().trim().url("Add a photo").max(1000), caption_en: optText, caption_ar: optText,
+      sort_order: int.default(0), is_visible: z.coerce.boolean(),
+    }),
+  },
+  clinic_reviews: {
+    table: "clinic_reviews", title: "Dentist reviews", singular: "review",
+    orderBy: [{ column: "sort_order" }, { column: "created_at", ascending: false }],
+    columns: ["image_url", "name", "place", "quote", "is_visible"],
+    fields: [
+      { name: "name", label: "Dentist's name", type: "text", required: true, half: true, help: "Only publish real reviews you have permission to share." },
+      { name: "place", label: "City / clinic", type: "text", half: true },
+      { name: "quote", label: "Review", type: "textarea", required: true },
+      { name: "image_url", label: "Photo", type: "image", help: "The dentist receiving the clinic or equipment." },
+      { name: "image_url_2", label: "Second photo (optional)", type: "image" },
+      { name: "image_url_3", label: "Third photo (optional)", type: "image" },
+      { name: "sort_order", label: "Sort order", type: "number", half: true, help: "Lower numbers appear first." },
+      { name: "is_visible", label: "Visible", type: "boolean", half: true },
+    ],
+    schema: z.object({
+      name: z.string().trim().min(1).max(120), place: optText, quote: z.string().trim().min(1).max(2000),
+      image_url: optUrl, image_url_2: optUrl, image_url_3: optUrl, sort_order: int.default(0), is_visible: z.coerce.boolean(),
+    }),
   },
   clinic_projects: {
     table: "clinic_projects", title: "Clinics we equipped", singular: "clinic",

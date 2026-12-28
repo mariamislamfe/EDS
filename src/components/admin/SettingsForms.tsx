@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { saveSetting } from "@/lib/admin/catalog-actions";
 import { saveTeam, updateAdminPassword } from "@/lib/admin/session-actions";
-import type { PaymentMethod, StoreSettings } from "@/lib/types";
+import type { FirstOrderOffer, PaymentMethod, StoreSettings } from "@/lib/types";
 import type { DentistsPageSettings } from "@/lib/catalog";
 import { Card, Field, ImageInput, Toggle, useToast } from "./ui";
 
@@ -21,8 +21,8 @@ function useSaver(key: string) {
 
 const SaveBtn = ({ pending }: { pending: boolean }) => <button className="btn btn-primary btn-sm w-fit" disabled={pending}>{pending ? "Saving…" : "Save"}</button>;
 
-export function HeroForm({ value }: { value: { title_en?: string; title_ar?: string; subtitle_en?: string; subtitle_ar?: string; student_image?: string | null; dentist_image?: string | null; clinic_image?: string | null; happy_clients?: number | null; rating?: number | null; video_url?: string | null } }) {
-  const [v, setV] = useState({ title_en: "", title_ar: "", subtitle_en: "", subtitle_ar: "", student_image: null as string | null, dentist_image: null as string | null, clinic_image: null as string | null, happy_clients: null as number | null, rating: null as number | null, video_url: null as string | null, ...value });
+export function HeroForm({ value }: { value: { title_en?: string; title_ar?: string; subtitle_en?: string; subtitle_ar?: string; student_image?: string | null; dentist_image?: string | null; clinic_image?: string | null; happy_clients?: number | null; rating?: number | null } }) {
+  const [v, setV] = useState({ title_en: "", title_ar: "", subtitle_en: "", subtitle_ar: "", student_image: null as string | null, dentist_image: null as string | null, clinic_image: null as string | null, happy_clients: null as number | null, rating: null as number | null, ...value });
   const { pending, save } = useSaver("home_hero");
   return (
     <Card title="Homepage hero & the “Choose Your Journey” photos">
@@ -34,12 +34,6 @@ export function HeroForm({ value }: { value: { title_en?: string; title_ar?: str
         <Field label="“Students” photo" help="Background of the Students card on the homepage and of the Students page. Landscape, light background. Empty = the built-in photo."><ImageInput value={v.student_image} onChange={(x) => setV({ ...v, student_image: x })} folder="content" /></Field>
         <Field label="“Dentists” photo" help="Background of the Dentists card on the homepage and of the Dentists page. Landscape. Empty = the built-in photo."><ImageInput value={v.dentist_image} onChange={(x) => setV({ ...v, dentist_image: x })} folder="content" /></Field>
         <Field label="“Setting up a clinic?” strip photo" help="Landscape (4:3). Empty = the built-in photo."><ImageInput value={v.clinic_image} onChange={(x) => setV({ ...v, clinic_image: x })} folder="content" /></Field>
-        <Field label="“Watch Video” link" help="A YouTube / Instagram / Facebook video link. Shows a “Watch Video” button next to “Explore Our Store”. Empty = no button.">
-          <input className="field" dir="ltr" type="url" placeholder="https://" value={v.video_url ?? ""} onChange={(e) => setV({ ...v, video_url: e.target.value || null })} />
-        </Field>
-        <Field label="Happy clients" help="Shown on the homepage as “Trusted by 5,000+ customers” above the reviews. Leave empty to hide the number.">
-          <input className="field" type="number" min={0} inputMode="numeric" value={v.happy_clients ?? ""} onChange={(e) => setV({ ...v, happy_clients: e.target.value === "" ? null : Number(e.target.value) })} />
-        </Field>
         <p className="text-xs text-muted sm:col-span-2">The storefront is English-only: the English headline and text are shown. The last word of the headline is highlighted in blue (e.g. “Precision Starts <strong>Here.</strong>”). The hero photo: add one or more under Banners → “Homepage hero slideshow” (several = they rotate); empty = the built-in instruments photo. The Students / Dentists / clinic photos are the three “Choose Your Journey” cards.</p>
         <SaveBtn pending={pending} />
       </form>
@@ -47,25 +41,9 @@ export function HeroForm({ value }: { value: { title_en?: string; title_ar?: str
   );
 }
 
-export function AnnouncementForm({ value }: { value: { enabled: boolean; text_en: string; text_ar: string; href: string | null } }) {
-  const [v, setV] = useState({ enabled: Boolean(value.enabled), text_en: value.text_en ?? "", text_ar: value.text_ar ?? "", href: value.href ?? "" });
-  const { pending, save } = useSaver("announcement");
-  return (
-    <Card title="Announcement bar">
-      <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save(v); }}>
-        <div className="sm:col-span-2"><Toggle checked={v.enabled} onChange={(x) => setV({ ...v, enabled: x })} label="Show the announcement bar" /></div>
-        <Field label="Text (English)"><input className="field" maxLength={200} value={v.text_en} onChange={(e) => setV({ ...v, text_en: e.target.value })} /></Field>
-        <Field label="Text (Arabic)"><input className="field" dir="rtl" maxLength={200} value={v.text_ar} onChange={(e) => setV({ ...v, text_ar: e.target.value })} /></Field>
-        <Field label="Link (optional)" help="e.g. /bundles"><input className="field" dir="ltr" value={v.href} onChange={(e) => setV({ ...v, href: e.target.value })} /></Field>
-        <div className="flex items-end"><SaveBtn pending={pending} /></div>
-      </form>
-    </Card>
-  );
-}
-
 const SECTIONS: [string, string][] = [
   ["categories", "Shop by Category"], ["promo", "Offers banner"], ["best_sellers", "Best Sellers"],
-  ["why", "Why EDS?"], ["testimonials", "Customer reviews (“Trusted by”)"],
+  ["why", "Why EDS?"], ["brands", "Moving brands strip"], ["testimonials", "Trusted by Thousands (handover photos)"],
 ];
 
 export function SectionsForm({ value }: { value: Record<string, boolean> }) {
@@ -78,6 +56,40 @@ export function SectionsForm({ value }: { value: Record<string, boolean> }) {
         <div className="grid gap-3 sm:grid-cols-2">
           {SECTIONS.map(([k, label]) => <Toggle key={k} checked={v[k]} onChange={(x) => setV({ ...v, [k]: x })} label={label} />)}
         </div>
+        <SaveBtn pending={pending} />
+      </form>
+    </Card>
+  );
+}
+
+const OFFER_TEXT = {
+  percent: { title_en: "10% off your first order", text_en: "Create your free account and the discount is added to your first order automatically." },
+  free_shipping: { title_en: "Free shipping on your first order", text_en: "Create your free account and your first order ships free." },
+};
+
+export function FirstOrderForm({ value }: { value: FirstOrderOffer }) {
+  const [v, setV] = useState(value);
+  const { pending, save } = useSaver("first_order_offer");
+  // switching the offer also switches the suggested text, unless it was rewritten
+  const pickKind = (kind: FirstOrderOffer["kind"]) => {
+    const was = OFFER_TEXT[v.kind];
+    setV({ ...v, kind, title_en: v.title_en === was.title_en ? OFFER_TEXT[kind].title_en : v.title_en, text_en: v.text_en === was.text_en ? OFFER_TEXT[kind].text_en : v.text_en });
+  };
+  return (
+    <Card title="First-order offer (popup)">
+      <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save(v); }}>
+        <div className="sm:col-span-2"><Toggle checked={v.enabled} onChange={(x) => setV({ ...v, enabled: x })} label="Give new customers this offer"
+          help="A popup invites new visitors to create an account. The offer is then applied by itself to that account's first order, once. It is not added on top of a coupon: the bigger discount is used." /></div>
+        <Field label="Offer">
+          <select className="field" value={v.kind} onChange={(e) => pickKind(e.target.value as FirstOrderOffer["kind"])}>
+            <option value="percent">Discount on the first order</option><option value="free_shipping">Free shipping on the first order</option>
+          </select>
+        </Field>
+        {v.kind === "percent" ? <Field label="Discount (%)"><input className="field" type="number" min={1} max={50} value={v.percent} onChange={(e) => setV({ ...v, percent: Number(e.target.value) })} /></Field> : <span />}
+        <Field label="Headline"><input className="field" maxLength={80} value={v.title_en} onChange={(e) => setV({ ...v, title_en: e.target.value })} /></Field>
+        <Field label="Button"><input className="field" maxLength={40} value={v.button_en} onChange={(e) => setV({ ...v, button_en: e.target.value })} /></Field>
+        <Field label="Short text"><textarea className="field min-h-20" maxLength={200} value={v.text_en} onChange={(e) => setV({ ...v, text_en: e.target.value })} /></Field>
+        <Field label="Photo" help="Empty = the built-in instruments photo."><ImageInput value={v.image_url} onChange={(x) => setV({ ...v, image_url: x })} folder="content" /></Field>
         <SaveBtn pending={pending} />
       </form>
     </Card>

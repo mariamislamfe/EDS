@@ -3,11 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { MapPin } from "lucide-react";
-import { getBundles, getCategoryCounts, getClinicFeedback, getClinicProductIds, getClinicProjects, getSettings } from "@/lib/catalog";
+import { browseProducts, getBundles, getCategoryCounts, getClinicReviews, getClinicProductIds, getClinicProjects, getSettings } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import { BundleCard } from "@/components/commerce/BundleCard";
-import { FeedbackWall } from "@/components/home/Sections";
+import { ClinicReviews } from "@/components/clinic/ClinicReviews";
+import { Shelves } from "@/components/commerce/Shelves";
+import { SectionJump } from "@/components/catalog/SectionJump";
 import { CategoryStrip, stripItems } from "@/components/catalog/CategoryStrip";
 import { Listing, type SearchParams, type SideNav } from "@/components/catalog/Listing";
 import { ListingSkeleton } from "@/components/catalog/ListingSkeleton";
@@ -23,16 +25,19 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
   const [sp, { t, locale }] = await Promise.all([searchParams, getI18n()]);
   const who = typeof sp.for === "string" ? sp.for : undefined;
   const audience = who === "student" || who === "dentist" ? who : undefined;
-  const [bundles, cats, projects, settings, feedback, ids] = await Promise.all([
-    getBundles({ kind: "clinic_setup", audience }), getCategoryCounts(), getClinicProjects().catch(() => []), getSettings(),
-    getClinicFeedback().catch(() => []), getClinicProductIds(),
+  const [allBundles, cats, projects, settings, reviews, ids] = await Promise.all([
+    getBundles({ kind: "clinic_setup" }), getCategoryCounts(), getClinicProjects().catch(() => []), getSettings(),
+    getClinicReviews().catch(() => []), getClinicProductIds(),
   ]);
+  const bundles = audience ? allBundles.filter((b) => b.audience === audience || b.audience === "both") : allBundles;
   const backdrop = settings.homeHero.clinic_image || "/home/door-clinic.webp";
   // the strip: the clinic's device sections (Admin → Categories → "Show in Setup your clinic"), shown even before they have products
   const strip = stripItems(cats, locale, (c) => c.in_clinic_setup, true);
   const picked = typeof sp.category === "string" ? sp.category : null;
   const open = picked ? cats.find((c) => c.slug === picked && !c.parent_id) ?? null : null;
-  const keep: Record<string, string> = audience ? { for: audience } : {};
+  // the landing shows packages, then each section; any filter (or "Browse all") opens the full list
+  const listing = sp.view === "all" || ["category", "q", "brand", "min", "max", "stock", "sort", "page"].some((k) => typeof sp[k] === "string");
+  const keep: Record<string, string> = { view: "all" };
 
   // the same list as Dentists: every device, the sections beside it narrow it in place (?category=)
   const side: SideNav = {
@@ -40,10 +45,15 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
     items: [
       { label: "All equipment", href: withParams("/clinic-setup", {}, keep), count: ids.length, active: !open },
       ...strip.filter((c) => c.count > 0).map((c) => ({
-        label: c.name, href: withParams("/clinic-setup", {}, { ...keep, category: c.slug }), count: c.count, active: open?.slug === c.slug,
+        label: c.name, href: withParams("/clinic-setup", {}, { category: c.slug }), count: c.count, active: open?.slug === c.slug,
       })),
     ],
   };
+
+  const sections = listing ? [] : (await Promise.all(strip.filter((c) => c.count > 0).map(async (c) => ({
+    id: c.slug, title: c.name, count: c.count, href: withParams("/clinic-setup", {}, { category: c.slug }),
+    products: (await browseProducts({ category: c.slug, per_page: 10 })).items,
+  }))));
 
   const tabs = [
     { href: "/clinic-setup#packages", label: "Everyone", on: !audience },
@@ -67,11 +77,24 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
             Chairs, sterilisation, X-ray and every device in between — pick a section, or start from a ready package.
           </p>
           <div className="mt-7 animate-rise [animation-delay:220ms]">
-            <CategoryStrip basePath="/clinic-setup" items={strip} active={open?.slug ?? null} allLabel="Everything" tone="dark" keep={keep} label="Clinic setup categories" />
+            {listing ? (
+              <CategoryStrip basePath="/clinic-setup" items={strip} active={open?.slug ?? null} allLabel="Everything" tone="dark" label="Clinic setup categories"
+                href={(slug) => withParams("/clinic-setup", {}, slug ? { category: slug } : keep)} />
+            ) : (
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <SectionJump label="Jump to a section" items={[
+                  ...(allBundles.length ? [{ id: "packages", label: "Ready packages", count: allBundles.length }] : []),
+                  ...sections.map((x) => ({ id: `shelf-${x.id}`, label: x.title, count: x.count })),
+                  ...(reviews.length ? [{ id: "reviews", label: "Dentist reviews" }] : []),
+                ]} />
+                <Link href="/clinic-setup?view=all" className="btn h-12 bg-white text-navy-deep hover:bg-teal">Browse all categories</Link>
+              </div>
+            )}
           </div>
         </div>
       </section>
 
+      {listing ? (
       <section id="browse" aria-labelledby="browse-title" className="container-x scroll-mt-24 py-10 lg:py-14">
         <div className="mb-8 border-b border-line pb-5">
           <h2 id="browse-title" className="text-[clamp(1.8rem,3.4vw,2.8rem)] font-semibold leading-[1.02] tracking-[-0.04em] [overflow-wrap:anywhere]">
@@ -88,14 +111,14 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
         ) : (
           <Suspense key={JSON.stringify(sp)} fallback={<ListingSkeleton />}>
             <Listing basePath="/clinic-setup" searchParams={sp} fixed={open ? { category: open.slug } : { ids, category: undefined }}
-              keep={open ? { ...keep, category: open.slug } : keep} side={side}
+              keep={open ? { category: open.slug } : keep} side={side}
               hide={["audience", "year", "specialty", "category"]} t={t} locale={locale} />
           </Suspense>
         )}
       </section>
-
-      {!open && (
+      ) : (
         <>
+          {allBundles.length > 0 && (
           <section id="packages" className="container-x scroll-mt-24 py-14 lg:py-20" aria-labelledby="packages-title">
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
               <h2 id="packages-title" className="display text-[clamp(2rem,4.4vw,3.6rem)] leading-[0.95]">
@@ -117,18 +140,16 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
               <ul className="grid gap-5 lg:grid-cols-2" data-stagger>
                 {bundles.map((b) => <li key={b.id}><BundleCard bundle={b} t={t} locale={locale} /></li>)}
               </ul>
-            ) : (
-              <div className="flex flex-wrap items-center justify-between gap-6 rounded-[2rem] bg-aqua p-8 sm:p-10">
-                <p className="max-w-xl font-display text-xl font-semibold text-navy">
-                  Packages are being prepared. Tell us your room and budget — we&apos;ll put a clinic list together for you.
-                </p>
-                <Link href="/list-check" className="btn btn-primary">Check a clinic list</Link>
-              </div>
-            )}
+            ) : <p className="text-muted">No package for this group yet — see the others under “Everyone”.</p>}
           </section>
-
+          )}
+          <Shelves shelves={sections} t={t} locale={locale} label="Clinic sections" strip={false} />
+          <div className="container-x flex flex-col items-center gap-4 pb-16 pt-8 text-center">
+            <p className="max-w-md text-muted">Looking for something else, or want to compare across sections?</p>
+            <Link href="/clinic-setup?view=all" className="btn btn-primary h-12">Browse all categories <span className="opacity-60" dir="ltr">{ids.length}</span></Link>
+          </div>
           {projects.length > 0 && <ClinicGallery projects={projects} locale={locale} />}
-          <FeedbackWall items={feedback} eyebrow="From the clinics we equipped" />
+          <ClinicReviews items={reviews} />
         </>
       )}
       <MotionReady />

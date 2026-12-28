@@ -8,7 +8,7 @@ export function ListingSkeleton() {
       </div>
       <div>
         <div className="skeleton mb-6 h-9 w-48" />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-4 lg:gap-y-9 xl:grid-cols-5">
           {Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)}
         </div>
       </div>

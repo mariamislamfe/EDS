@@ -333,7 +333,6 @@ const settingSchemas = {
     facebook: z.string().url().nullish().or(z.literal("")).transform((v) => v || null),
     working_hours_en: optText(200), working_hours_ar: optText(200),
   }),
-  announcement: z.object({ enabled: z.boolean(), text_en: z.string().max(200), text_ar: z.string().max(200), href: z.string().max(300).regex(/^(\/|https?:\/\/)/).nullish().or(z.literal("")).transform((v) => v || null) }),
   checkout: z.object({ email_required: z.boolean() }),
   shipping: z.object({ free_shipping_threshold: optMoney }),
   payment_methods: z.array(z.object({
@@ -341,6 +340,15 @@ const settingSchemas = {
     label_en: z.string().trim().min(1).max(80), label_ar: z.string().trim().min(1).max(80),
     instructions_en: z.string().max(1000), instructions_ar: z.string().max(1000),
   })).min(1).max(10),
+  first_order_offer: z.object({
+    enabled: z.boolean(), kind: z.enum(["percent", "free_shipping"]),
+    percent: z.coerce.number().min(1, "The discount must be between 1 and 50%").max(50, "The discount must be between 1 and 50%"),
+    title_en: z.string().trim().min(1, "Write a headline").max(80), text_en: z.string().trim().max(200), button_en: z.string().trim().min(1, "Write the button text").max(40),
+    image_url: z.string().url().nullish().or(z.literal("")).transform((v) => v || null),
+  }),
+  deposit: z.object({
+    enabled: z.boolean(), percent: z.coerce.number().min(1).max(100), include_shipping: z.boolean(), instructions_en: z.string().trim().max(1000),
+  }),
   home_sections: z.record(z.string(), z.boolean()),
   meta_pixel: z.object({ ids: z.array(z.string().trim().regex(/^\d{5,20}$/, "Pixel IDs contain digits only")).max(5) }),
   home_hero: z.object({
@@ -351,7 +359,6 @@ const settingSchemas = {
     // social proof under the hero; empty = hidden
     happy_clients: z.coerce.number().int().min(0).max(10_000_000).nullish().catch(null),
     rating: z.coerce.number().min(1).max(5).nullish().catch(null),
-    video_url: z.string().trim().url().max(500).nullish().or(z.literal("")).transform((v) => v || null),
   }),
   dentists_page: z.object({
     clinic_enabled: z.boolean(),

@@ -15,7 +15,7 @@ export function BrandStrip({ brands, title, fan }: { brands: (Brand & { count?: 
     <ul className="flex shrink-0 items-center" aria-hidden={hidden || undefined}>
       {brands.map((b) => (
         <li key={`${hidden}-${b.id}`} className="flex items-center">
-          <Link href={`/brands/${b.slug}`} tabIndex={hidden ? -1 : undefined}
+          <Link href={`/shop?brand=${b.slug}`} tabIndex={hidden ? -1 : undefined}
             className="display px-8 text-[clamp(2rem,4.5vw,4rem)] leading-none text-navy-deep/25 transition-colors duration-300 hover:text-navy-deep">
             {b.logo_url ? <Image src={b.logo_url} alt={b.name} width={160} height={48} className="h-10 w-auto object-contain" /> : b.name}
           </Link>
@@ -31,7 +31,7 @@ export function BrandStrip({ brands, title, fan }: { brands: (Brand & { count?: 
         <h2 id="brands-title" className="display max-w-2xl text-[clamp(1.9rem,3.6vw,3rem)] leading-[0.98]">
           Trusted names, <span className="accent text-teal-strong">one store.</span>
         </h2>
-        <p className="mt-3 max-w-md text-muted">{brands.length} brands across the catalogue — tap one to see everything we stock from it.</p>
+        <p className="mt-3 max-w-md text-muted">Tap a brand to see everything we stock from it.</p>
       </div>
       {fan}
       <div className="marquee" style={{ ["--marquee-speed" as string]: `${Math.max(30, brands.length * 4)}s` }}>

@@ -67,7 +67,7 @@ export default async function ProductPage({ params }: Props) {
   const header = (
     <div className="flex flex-col gap-3">
       {product.brand_name && (
-        <Link href={`/brands/${product.brand_slug}`} className="w-fit text-sm font-medium text-teal-strong hover:underline">{product.brand_name}</Link>
+        <Link href={`/shop?brand=${product.brand_slug}`} className="w-fit text-sm font-medium text-teal-strong hover:underline">{product.brand_name}</Link>
       )}
       <h1 className="text-[clamp(1.4rem,2.4vw,2rem)] font-semibold leading-[1.15] tracking-[-0.02em] rtl:leading-snug rtl:tracking-normal">{name}</h1>
       {short && <p className="leading-relaxed text-muted">{short}</p>}

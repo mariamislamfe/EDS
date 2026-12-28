@@ -29,7 +29,7 @@ export function BrandFan({ brands }: { brands: FanBrand[] }) {
         return (
           <li key={b.slug} className={cn("absolute", Math.abs(off) > 1 && "max-sm:hidden")}
             style={{ zIndex: 20 - Math.abs(off) * 3 }}>
-            <Link href={`/brands/${b.slug}`}
+            <Link href={`/shop?brand=${b.slug}`}
               className="fan-card group flex aspect-[3/4] w-[7.75rem] flex-col rounded-2xl p-3 shadow-[0_34px_60px_-34px_rgb(2_28_56/0.75)] ring-1 ring-black/5 transition-[transform,box-shadow] duration-700 ease-[var(--ease-out-soft)] hover:shadow-[0_50px_80px_-36px_rgb(2_28_56/0.85)] sm:w-[13.5rem] sm:p-4"
               style={{ background: style.bg, ["--o" as string]: off, ["--a" as string]: Math.abs(off) }}>
               <span className={cn("flex items-center justify-between text-[0.74rem] font-medium tracking-[-0.01em]", style.dark ? "text-white/75" : "text-teal-strong")}>

@@ -40,30 +40,26 @@ export default async function StudentsPage() {
     <>
       {/* ---------- title card ---------- */}
       <section className="relative isolate overflow-hidden bg-aqua -mt-16 lg:-mt-[4.75rem]">
-        <div aria-hidden className="mm-grid absolute inset-0 opacity-40" />
-        {backdrop && (
-          <>
-            <Image src={backdrop} alt="" fill preload sizes="100vw" className="-z-10 object-cover opacity-95" />
-            {/* solid only behind the text at the bottom, so the photo reads clearly above it */}
-            <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(0deg,#eef7f7_16%,rgb(238_247_247/0.7)_42%,rgb(238_247_247/0.05)_100%)]" />
-          </>
-        )}
-        <div className="container-x relative flex min-h-[88svh] flex-col justify-end pb-12 pt-28 lg:pb-16 lg:pt-32">
+        {/* the photo keeps its own side; the title and text sit on the plain background */}
+        <div className="students-photo relative -z-10 h-[38svh] min-h-60 lg:absolute lg:inset-y-0 lg:end-0 lg:h-auto lg:w-[52%]">
+          <Image src={backdrop} alt="" fill preload sizes="(min-width:1024px) 52vw, 100vw" className="object-cover" />
+        </div>
+        <div className="container-x relative flex flex-col justify-end pb-12 pt-6 lg:min-h-[88svh] lg:pb-16 lg:pt-32">
           <p className="eyebrow animate-rise">Journey 01 — For dental students</p>
-          <h1 className="display mt-4 whitespace-nowrap text-[clamp(5rem,19vw,17rem)] leading-[0.8] tracking-[-0.065em] animate-rise [animation-delay:80ms]" data-drift="-8">
+          <h1 className="display mt-4 whitespace-nowrap text-[clamp(3.6rem,10.5vw,10.5rem)] leading-[0.85] tracking-[-0.06em] animate-rise [animation-delay:80ms]">
             Students<span className="accent text-teal-strong">.</span>
           </h1>
-          <div className="mt-10 grid gap-8 border-t border-navy/15 pt-8 lg:grid-cols-[1.2fr_1fr] lg:items-end">
+          <div className="mt-8 grid gap-7 border-t border-navy/15 pt-7 lg:max-w-[44%]">
             <div className="animate-rise [animation-delay:200ms]">
               {title && <p className="display mb-3 text-[clamp(1.5rem,2.6vw,2.2rem)] leading-tight">{title}</p>}
-              <p className="max-w-xl text-lg leading-relaxed text-muted">{sub}</p>
+              <p className="max-w-xl text-lg leading-relaxed text-ink/80">{sub}</p>
             </div>
-            <div className="flex flex-wrap gap-3 animate-rise [animation-delay:300ms] lg:justify-end">
+            <div className="flex flex-wrap gap-3 animate-rise [animation-delay:300ms]">
               <a href="#years" className="btn btn-primary btn-lg">Pick your year <ArrowDown className="size-4" /></a>
               <Link href="/list-check" className="btn btn-ghost btn-lg"><Sparkles className="size-4 text-teal-strong" /> Check my university list</Link>
             </div>
           </div>
-          <dl className="mt-10 grid max-w-xl grid-cols-3 font-mono text-xs uppercase tracking-[0.12em] text-muted animate-rise [animation-delay:380ms]">
+          <dl className="mt-8 grid max-w-md grid-cols-3 font-mono text-xs uppercase tracking-[0.12em] text-muted animate-rise [animation-delay:380ms]">
             <div><dt>Years</dt><dd className="display mt-1 font-sans text-4xl normal-case tracking-[-0.04em]">{years.length}</dd></div>
             <div><dt>Products</dt><dd className="display mt-1 font-sans text-4xl normal-case tracking-[-0.04em]">{total}</dd></div>
             <div><dt>Kits</dt><dd className="display mt-1 font-sans text-4xl normal-case tracking-[-0.04em]">{kits.length}</dd></div>

@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { browseProducts, getBanners, getDentistProductIds, getDentistsTaxonomy, getSettings, getSpecialties } from "@/lib/catalog";
+import { browseProducts, dentistTypes, getBanners, getDentistProductIds, getDentistsTaxonomy, getSettings, getSpecialties, getSpecialtyTypes, getTaxonomyCounts } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import type { BrowseFilters } from "@/lib/types";
 import { withParams } from "@/lib/utils";
 import { BrandStrip } from "@/components/home/Sections";
 import { MotionReady } from "@/components/fx/MotionLayer";
-import { CategoryStrip } from "@/components/catalog/CategoryStrip";
-import { Listing, type SearchParams, type SideNav } from "@/components/catalog/Listing";
+import { SpecialtyStrip } from "@/components/catalog/SpecialtyStrip";
+import { TypeRow, type TypeItem } from "@/components/catalog/TypeRow";
+import { Listing, type SearchParams } from "@/components/catalog/Listing";
 import { ListingSkeleton } from "@/components/catalog/ListingSkeleton";
 import { EmptyState } from "@/components/ui/Section";
 
@@ -23,26 +24,31 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 
 /**
  * Dentists: every product that isn't student-only or a clinic device, in one list. The specialty
- * strip in the hero filters it in place (?specialty=), and the "Types" list
- * beside it narrows to a category (?category=), like Restorative → Composites.
+ * strip in the hero filters it in place (?specialty=), the arrow
+ * on each specialty and the picture row above the list narrow to a type (?category=), like Restorative → Composites.
  */
 export default async function DentistsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const [sp, { t, locale }] = await Promise.all([searchParams, getI18n()]);
   const specialties = await getSpecialties();
   const spec = typeof sp.specialty === "string" ? specialties.find((s) => s.slug === sp.specialty) ?? null : null;
   const ids = await getDentistProductIds();
-  const [tax, banners, settings, facets] = await Promise.all([
+  const [tax, banners, settings, facets, specTypes, stats] = await Promise.all([
     getDentistsTaxonomy(spec?.slug ?? null),
     getBanners("dentists_hero"),
     getSettings(),
     browseProducts({ ids, per_page: 1 }),
+    getSpecialtyTypes(),
+    getTaxonomyCounts(),
   ]);
   const banner = banners[0];
   const backdrop = banner?.image_url || settings.homeHero.dentist_image || "/home/door-dentists.webp";
   const brands = facets.facets.brands.sort((a, b) => b.count - a.count).slice(0, 16)
     .map((b) => ({ id: b.slug, slug: b.slug, name: b.name, logo_url: null, is_featured: false }));
 
-  const tabs = specialties.map((s) => ({ slug: s.slug, name: pick(locale, s.name_en, s.name_ar), count: tax.specialties[s.slug] ?? 0 }));
+  const tabs = specialties.map((s) => ({
+    slug: s.slug, name: pick(locale, s.name_en, s.name_ar), count: tax.specialties[s.slug] ?? 0,
+    types: specTypes.filter((x) => x.specialty === s.slug).map((x) => ({ slug: x.slug, name: pick(locale, x.name_en, x.name_ar), count: x.products })),
+  }));
   const specName = spec ? pick(locale, spec.name_en, spec.name_ar) : null;
 
   // the types: top-level categories switched on for Dentists (Admin → Categories), with their sub-categories under the open one
@@ -50,18 +56,15 @@ export default async function DentistsPage({ searchParams }: { searchParams: Pro
   const active = typeof sp.category === "string" ? cats.find((c) => c.slug === sp.category) ?? null : null;
   const openParent = active?.parent_id ? cats.find((c) => c.id === active.parent_id) ?? null : active;
   const base: Record<string, string> = spec ? { specialty: spec.slug } : {};
-  const side: SideNav = {
-    title: locale === "ar" ? "الأنواع" : "Types",
-    items: [
-      { label: specName ? (locale === "ar" ? `كل ${specName}` : `All ${specName}`) : (locale === "ar" ? "كل المنتجات" : "All products"), href: withParams("/dentists", {}, base), active: !active },
-      ...cats.filter((c) => !c.parent_id && c.products > 0 && c.show_for_dentists !== false).flatMap((c) => [
-        { label: pick(locale, c.name_en, c.name_ar), href: withParams("/dentists", {}, { ...base, category: c.slug }), count: c.products, active: active?.id === c.id },
-        ...(openParent?.id === c.id ? cats.filter((k) => k.parent_id === c.id && k.products > 0).map((k) => ({
-          label: pick(locale, k.name_en, k.name_ar), href: withParams("/dentists", {}, { ...base, category: k.slug }), count: k.products, active: active?.id === k.id, depth: 1,
-        })) : []),
-      ]),
-    ],
-  };
+  const typeItem = (c: (typeof cats)[number], on: boolean): TypeItem => ({
+    label: pick(locale, c.name_en, c.name_ar), href: withParams("/dentists", {}, { ...base, category: c.slug }), count: c.products, active: on,
+    image: c.image_url ?? stats.category[c.slug]?.covers[0] ?? null,
+  });
+  const types: TypeItem[] = [
+    { label: specName ? `All ${specName}` : "All products", href: withParams("/dentists", {}, base), active: !active, count: spec ? tax.specialties[spec.slug] ?? 0 : ids.length, all: true },
+    ...dentistTypes(cats).map((c) => typeItem(c, openParent?.id === c.id)),
+  ];
+  const subTypes = openParent ? cats.filter((k) => k.parent_id === openParent.id && k.products > 0).map((k) => typeItem(k, active?.id === k.id)) : [];
   const fixed: BrowseFilters = { ids, ...(spec ? { specialty: spec.slug } : {}), ...(active ? { category: active.slug } : {}) };
   const keep: Record<string, string> = { ...base, ...(active ? { category: active.slug } : {}) };
   const empty = spec && !tax.specialties[spec.slug];
@@ -93,13 +96,13 @@ export default async function DentistsPage({ searchParams }: { searchParams: Pro
             <span className="text-teal">D</span>entists
           </h1>
           <div className="mt-7 animate-rise [animation-delay:220ms]">
-            <CategoryStrip basePath="/dentists" items={tabs} active={spec?.slug ?? null} allLabel="All" tone="dark" label="Specialties"
-              href={(slug) => withParams("/dentists", {}, slug ? { specialty: slug } : {})} />
+            <SpecialtyStrip items={tabs} active={spec?.slug ?? null} activeType={openParent?.slug ?? null} allLabel="All" label="Specialties" />
           </div>
         </div>
       </section>
 
       <section id="browse" aria-labelledby="browse-title" className="container-x scroll-mt-24 py-10 lg:py-14">
+        {!empty && <div className="mb-9"><TypeRow items={types} sub={subTypes} label="Types" /></div>}
         <div className="mb-8 border-b border-line pb-5">
           <h2 id="browse-title" className="text-[clamp(1.8rem,3.4vw,2.8rem)] font-semibold leading-[1.02] tracking-[-0.04em] [overflow-wrap:anywhere]">
             {heading ? <>{heading}{active && specName && <span className="text-muted"> · {specName}</span>}</> : (locale === "ar" ? "كل منتجات الأطباء" : "All dentist products")}
@@ -112,7 +115,7 @@ export default async function DentistsPage({ searchParams }: { searchParams: Pro
           </EmptyState>
         ) : (
           <Suspense key={JSON.stringify(sp)} fallback={<ListingSkeleton />}>
-            <Listing basePath="/dentists" searchParams={sp} fixed={fixed} keep={keep} side={side}
+            <Listing basePath="/dentists" searchParams={sp} fixed={fixed} keep={keep}
               hide={["audience", "year", "specialty", "category"]} t={t} locale={locale} />
           </Suspense>
         )}

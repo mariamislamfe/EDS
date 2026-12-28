@@ -166,6 +166,14 @@ export interface BrowseResult {
   };
 }
 
+/** Admin → Offers & coupons → First-order offer. The server decides who gets it (SQL first_order_offer). */
+export type FirstOrderOffer = {
+  enabled: boolean; kind: "percent" | "free_shipping"; percent: number;
+  title_en: string; text_en: string; button_en: string; image_url: string | null;
+};
+/** Admin → Store settings → Deposit. */
+export type DepositSettings = { enabled: boolean; percent: number; include_shipping: boolean; instructions_en: string };
+
 export interface PaymentMethod {
   id: string;
   enabled: boolean;

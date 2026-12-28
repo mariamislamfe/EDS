@@ -2,8 +2,10 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { HeroLayers } from "./HeroLayers";
 
-export type HeroSlide = { src: string; alt: string };
+/** layered: the built-in photo, whose instruments can move */
+export type HeroSlide = { src: string; alt: string; layered?: boolean };
 
 const SLIDE_MS = 6000;
 
@@ -36,6 +38,9 @@ export function HeroSlides({ slides }: { slides: HeroSlide[] }) {
           sizes="(min-width:1024px) 58vw, 100vw"
           className={cn("object-cover object-[85%_50%] transition-opacity duration-1000 ease-[var(--ease-out-soft)]", k === i ? "opacity-100" : "opacity-0")} />
       ))}
+      {slides[0]?.layered && (
+        <div className={cn("absolute inset-0 transition-opacity duration-1000", i === 0 ? "opacity-100" : "opacity-0")}><HeroLayers /></div>
+      )}
       <p className="absolute bottom-6 end-6 flex items-center gap-2 font-sans text-sm text-navy-deep lg:bottom-10 lg:end-10" dir="ltr" aria-hidden>
         <span className="font-semibold">{String(i + 1).padStart(2, "0")}</span>
         <span className="text-navy-deep/35">/</span>

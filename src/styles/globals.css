@@ -422,3 +422,34 @@
 @media (min-width: 640px) { .offer-photo { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 35%); mask-image: linear-gradient(to right, transparent 0, #000 35%); } }
 .why-photo { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 40%); mask-image: linear-gradient(to right, transparent 0, #000 40%); }
 [dir="rtl"] .offer-photo, [dir="rtl"] .why-photo { transform: scaleX(-1); }
+
+/* students hero: the photo melts into the plain side that holds the title */
+.students-photo { -webkit-mask-image: linear-gradient(to bottom, #000 62%, transparent); mask-image: linear-gradient(to bottom, #000 62%, transparent); }
+@media (min-width: 1024px) {
+  .students-photo { -webkit-mask-image: linear-gradient(to right, transparent, #000 34%); mask-image: linear-gradient(to right, transparent, #000 34%); }
+  [dir="rtl"] .students-photo { -webkit-mask-image: linear-gradient(to left, transparent, #000 34%); mask-image: linear-gradient(to left, transparent, #000 34%); }
+}
+
+/* homepage hero: the separated instruments, laid exactly over the flat photo (object-cover at 85% 50%) */
+.hero-stage {
+  --w: max(100cqw, 133.3333cqh); --h: max(100cqh, 75cqw);
+  position: absolute; width: var(--w); height: var(--h);
+  left: calc((100cqw - var(--w)) * 0.85); top: calc((100cqh - var(--h)) * 0.5);
+  opacity: 0; transition: opacity .6s ease;
+}
+.hero-stage.is-on { opacity: 1; }
+.hero-lean { rotate: calc(var(--lean, 0) * var(--depth)); transition: rotate .9s cubic-bezier(.22, 1, .36, 1); }
+.hero-sway { animation: hero-sway 9s ease-in-out infinite paused; will-change: transform; }
+.hero-stage.is-on .hero-sway { animation-play-state: running; }
+@keyframes hero-sway {
+  0%, 100% { transform: rotate(0) scale(1); }
+  30% { transform: rotate(1.5deg) scale(1.012); }
+  70% { transform: rotate(-1.3deg) scale(1.004); }
+}
+
+/* first-order popup */
+.offer-pop { animation: offer-pop .45s cubic-bezier(.22, 1, .36, 1) both; }
+.offer-shade { animation: offer-shade .3s ease both; }
+@keyframes offer-pop { from { opacity: 0; transform: translateY(18px) scale(.98); } }
+@keyframes offer-shade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .offer-pop, .offer-shade { animation: none; } }

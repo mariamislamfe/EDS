@@ -65,6 +65,7 @@ export function EntityManager({ entity, rows, options = {}, extraColumns }: {
   const cell = (r: Row, col: string) => {
     if (extraColumns?.[col]) return extraColumns[col](r);
     const v = r[col];
+    if (/^image_url/.test(col)) return <Thumb src={(v as string) || null} />;
     if (typeof v === "boolean") return v ? <Badge tone="ok">Yes</Badge> : <Badge>No</Badge>;
     if (v == null || v === "") return <span className="text-muted">—</span>;
     const field = fields.find((f) => f.name === col);

@@ -10,8 +10,8 @@ export const metadata = { title: "Overview" };
 
 /** Every part of the storefront and the dashboard page that changes it. */
 const SITE_MAP: { area: string; what: string; href: string; where: string }[] = [
-  { area: "Top announcement bar", what: "The scrolling message above the menu", href: "/admin/content", where: "Homepage & banners" },
-  { area: "Homepage hero", what: "Headline, text, slideshow photos, clients & rating", href: "/admin/content", where: "Homepage & banners" },
+  { area: "Trusted by Thousands", what: "Photos of customers receiving their orders", href: "/admin/content", where: "Homepage & banners" },
+  { area: "Homepage hero", what: "Headline, text, slideshow photos", href: "/admin/content", where: "Homepage & banners" },
   { area: "Homepage sections", what: "Turn sections on/off, customer feedback, branches map", href: "/admin/content", where: "Homepage & banners" },
   { area: "Category cards", what: "Names, photos and order of categories", href: "/admin/categories", where: "Categories" },
   { area: "Students page", what: "Hero banner and your own product sections", href: "/admin/page-sections", where: "Students page" },

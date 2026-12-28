@@ -1,12 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CircleDollarSign, Headset, HeartHandshake, Play, ShieldCheck, Sparkles, Star } from "lucide-react";
+import { ArrowRight, CircleDollarSign, Headset, HeartHandshake, ShieldCheck, Sparkles } from "lucide-react";
 import type { CatalogProduct } from "@/lib/types";
-import { pick, type Locale } from "@/lib/i18n";
-import { cn, discountPercent } from "@/lib/utils";
-import { Price } from "@/components/commerce/Price";
-import { CardActions } from "@/components/commerce/CardActions";
+import type { HandoverPhoto } from "@/lib/catalog";
+import { Rail } from "@/components/ui/Rail";
+import type { Dictionary, Locale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { ProductCard } from "@/components/commerce/ProductCard";
 import { WorldLink } from "@/components/fx/Cinematic";
+import { HeroSearch } from "./HeroSearch";
 import { HeroSlides, type HeroSlide } from "./HeroSlides";
 
 /*
@@ -33,7 +35,7 @@ function HeadLink({ href, children }: { href: string; children: React.ReactNode 
 
 /* ---------------- hero ---------------- */
 
-export function LandingHero({ title, subtitle, slides, videoUrl }: { title: string; subtitle: string; slides: HeroSlide[]; videoUrl: string }) {
+export function LandingHero({ title, subtitle, slides }: { title: string; subtitle: string; slides: HeroSlide[] }) {
   // "Precision Starts Here." → "Precision" / "Starts Here." with the last word in blue
   const words = title.trim().split(/\s+/);
   const last = words.pop() ?? "";
@@ -41,9 +43,9 @@ export function LandingHero({ title, subtitle, slides, videoUrl }: { title: stri
   const middle = words.join(" ");
   const dot = last.endsWith(".");
   return (
-    <section className="relative isolate flex flex-col overflow-hidden bg-[linear-gradient(180deg,#fdfeff_0%,#f1f7f8_55%,#f6fafa_100%)]">
+    <section className="relative isolate z-20 flex flex-col bg-[linear-gradient(180deg,#fdfeff_0%,#f1f7f8_55%,#f6fafa_100%)]">
       {/* the photo: under the text on phones, filling the end half on wide screens */}
-      <div className="relative order-last h-[19rem] sm:h-[26rem] lg:absolute lg:inset-y-0 lg:end-0 lg:h-auto lg:w-[58%]">
+      <div className="relative order-last h-[19rem] overflow-hidden sm:h-[26rem] lg:absolute lg:inset-y-0 lg:end-0 lg:h-auto lg:w-[58%]">
         <HeroSlides slides={slides} />
       </div>
       <div className="container-x relative w-full pb-6 pt-9 lg:flex lg:min-h-[min(46rem,calc(100svh-7rem))] lg:items-center lg:py-20">
@@ -56,17 +58,16 @@ export function LandingHero({ title, subtitle, slides, videoUrl }: { title: stri
             {first}{middle ? <><br />{middle} </> : " "}<span className="text-[#1a8f95]">{dot ? last.slice(0, -1) : last}</span>{dot && "."}
           </h1>
           <p className="mt-6 max-w-[26rem] text-[clamp(1.1rem,1.6vw,1.35rem)] leading-[1.45] text-[#0c2442]">{subtitle}</p>
-          <div className="mt-9 flex flex-wrap items-center gap-x-7 gap-y-4">
+          <div className="mt-7"><HeroSearch /></div>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
             <Link href="/shop" className="group inline-flex min-h-[3.4rem] items-center gap-2.5 rounded-full bg-[#022a52] px-7 text-[0.95rem] font-semibold text-white shadow-[0_16px_30px_-16px_rgb(2_42_82/0.9)] transition-colors hover:bg-navy">
               Explore Our Store <Arrow className="transition-transform group-hover:translate-x-1" />
             </Link>
-            <a href={videoUrl} target={videoUrl.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
-              className={cn("group inline-flex min-h-12 items-center gap-3 text-[0.92rem] font-medium", navy)}>
-              <span className="grid size-[3.1rem] place-items-center rounded-full bg-[#e2f2f3] ring-1 ring-[#022a52]/15 transition-transform group-hover:scale-105">
-                <Play className="ms-0.5 size-4 fill-current" />
-              </span>
-              Watch Video
-            </a>
+            {/* every link to /list-check opens the Check my list panel (ListChat) */}
+            <Link href="/list-check" prefetch={false}
+              className={cn("inline-flex min-h-[3.4rem] items-center gap-2.5 rounded-full bg-white px-7 text-[0.95rem] font-semibold ring-1 ring-[#022a52]/20 shadow-[0_16px_30px_-20px_rgb(2_42_82/0.6)] transition-colors hover:bg-[#e2f2f3]", navy)}>
+              <Sparkles className="size-4 text-[#17777c]" /> Check my list with AI
+            </Link>
           </div>
         </div>
       </div>
@@ -176,36 +177,7 @@ export function OfferBanner({ title, subtitle, cta, href, image }: { title: stri
 
 /* ---------------- best sellers ---------------- */
 
-function SellerCard({ p, locale, from }: { p: CatalogProduct; locale: Locale; from: string }) {
-  const name = pick(locale, p.name_en, p.name_ar);
-  const pct = discountPercent(p.price, p.compare_at_price);
-  const href = `/products/${encodeURIComponent(p.slug)}`;
-  return (
-    <article className={cn("group relative flex h-full flex-col rounded-[1.2rem] bg-white p-3 transition-shadow duration-500 hover:shadow-[0_28px_50px_-30px_rgb(2_42_82/0.55)] sm:p-4", glass)}>
-      <Link href={href} prefetch={false} className="absolute inset-0 z-0 rounded-[1.2rem]" aria-label={name} tabIndex={-1} />
-      <span className="pointer-events-none relative block aspect-[4/3] overflow-hidden rounded-xl">
-        {p.image_url ? (
-          <Image src={p.image_url} alt="" fill loading="lazy" sizes="(min-width:1024px) 22vw, 46vw"
-            className="cutout object-contain p-2 transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-105" />
-        ) : (
-          <span className="grid h-full place-items-center"><Image src="/brand/eds-mark.png" alt="" width={44} height={44} className="opacity-25 grayscale" /></span>
-        )}
-        {pct > 0 && (
-          <span className="absolute end-1 top-1 rounded-full bg-[#022a52] px-2 py-0.5 text-[0.7rem] font-semibold tabular-nums text-white" dir="ltr">-{pct}%</span>
-        )}
-      </span>
-      <h3 className={cn("mt-3 line-clamp-2 text-[0.92rem] font-medium leading-snug", navy)}>
-        <Link href={href} prefetch={false} className="relative z-10">{name}</Link>
-      </h3>
-      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
-        <Price price={p.price} compare={p.compare_at_price} locale={locale} size="sm" fromLabel={p.has_variants ? from : undefined} />
-        <CardActions product={p} variant="cart" />
-      </div>
-    </article>
-  );
-}
-
-export function BestSellers({ products, locale, from }: { products: CatalogProduct[]; locale: Locale; from: string }) {
+export function BestSellers({ products, locale, t }: { products: CatalogProduct[]; locale: Locale; t: Dictionary }) {
   if (!products.length) return null;
   return (
     <section className="container-x py-10 lg:py-12" aria-labelledby="best-title">
@@ -217,7 +189,7 @@ export function BestSellers({ products, locale, from }: { products: CatalogProdu
         <HeadLink href="/shop?sort=best">View All</HeadLink>
       </div>
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
-        {products.slice(0, 4).map((p) => <li key={p.id}><SellerCard p={p} locale={locale} from={from} /></li>)}
+        {products.slice(0, 4).map((p) => <li key={p.id}><ProductCard product={p} locale={locale} t={t} /></li>)}
       </ul>
     </section>
   );
@@ -260,46 +232,30 @@ export function WhyEds() {
   );
 }
 
-/* ---------------- reviews ---------------- */
+/* ---------------- trusted by: handover photos ---------------- */
 
-export type HomeReview = { id: string; quote: string; author: string; role: string | null; rating: number | null };
-
-export function Reviews({ items }: { items: HomeReview[] }) {
-  if (!items.length) return null;
+/** Photos of customers receiving their orders (Admin → Homepage & banners → Handover photos). Hidden while empty. */
+export function HandoverGallery({ photos }: { photos: HandoverPhoto[] }) {
+  if (!photos.length) return null;
   return (
-    <section className="container-x py-12 lg:py-16" aria-labelledby="reviews-title">
-      <div className="grid gap-8 lg:grid-cols-[15rem_1fr] lg:gap-0">
-        <div className="lg:border-e lg:border-[#022a52]/10 lg:pe-10">
-          <h2 id="reviews-title" className={h2}>Trusted by<br className="max-lg:hidden" /> Thousands</h2>
-          <p className="mt-2 text-[0.95rem] text-[#5a6b7d]">Real experiences. Real trust.</p>
-        </div>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:ps-10">
-          {items.slice(0, 2).map((r) => (
-            <li key={r.id}>
-              <figure className="flex h-full flex-col rounded-[1.2rem] bg-[#f4f9f9] p-6 ring-1 ring-[#022a52]/[0.05]">
-                {/* stars only for a real rating (a product review), never made up */}
-                {r.rating != null && (
-                  <span className="mb-3 flex gap-0.5" role="img" aria-label={`${r.rating} out of 5 stars`}>
-                    {Array.from({ length: 5 }, (_, k) => (
-                      <Star key={k} className={cn("size-4", r.rating! - k >= 0.5 ? "fill-[#f5ad30] text-[#f5ad30]" : "text-[#022a52]/20")} />
-                    ))}
-                  </span>
-                )}
-                <blockquote className={cn("flex-1 text-[1.05rem] font-semibold leading-snug [overflow-wrap:anywhere]", navy)}>
-                  <span className="line-clamp-4">“{r.quote}”</span>
-                </blockquote>
-                <figcaption className="mt-5 flex items-center gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#022a52] text-sm font-semibold text-white">{r.author.trim().charAt(0).toUpperCase() || "E"}</span>
-                  <span className="min-w-0">
-                    <span className={cn("block truncate text-[0.82rem] font-semibold", navy)}>{r.author}</span>
-                    {r.role && <span className="block truncate text-xs text-[#5a6b7d]">{r.role}</span>}
-                  </span>
-                </figcaption>
-              </figure>
-            </li>
-          ))}
-        </ul>
+    <section className="container-x py-12 lg:py-16" aria-labelledby="trusted-title">
+      <div className="mb-6">
+        <h2 id="trusted-title" className={h2}>Trusted by Thousands</h2>
+        <p className="mt-1 text-[0.95rem] text-[#5a6b7d]">Real handovers. Real trust.</p>
       </div>
+      <Rail label="Customer handover photos" itemClass="auto-cols-[72%] sm:auto-cols-[40%] lg:auto-cols-[calc((100%-3rem)/4)]">
+        {photos.map((p) => (
+          <figure key={p.id} className={cn("overflow-hidden rounded-[1.2rem] bg-[#f4f9f9]", glass)}>
+            <span className="relative block aspect-[4/5]">
+              <Image src={p.image_url} alt={p.caption_en || p.caption_ar || "EDS customer receiving an order"} fill loading="lazy"
+                sizes="(min-width:1024px) 23vw, (min-width:640px) 40vw, 72vw" className="object-cover" />
+            </span>
+            {(p.caption_en || p.caption_ar) && (
+              <figcaption dir="auto" className={cn("line-clamp-2 px-4 py-3 text-[0.88rem] font-medium leading-snug", navy)}>{p.caption_en || p.caption_ar}</figcaption>
+            )}
+          </figure>
+        ))}
+      </Rail>
     </section>
   );
 }

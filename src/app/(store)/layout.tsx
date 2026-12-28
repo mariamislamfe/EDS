@@ -15,6 +15,9 @@ import { MotionLayer } from "@/components/fx/MotionLayer";
 import { CinematicHost } from "@/components/fx/Cinematic";
 import { ListChat } from "@/components/layout/ListChat";
 import { BackToTop } from "@/components/layout/BackToTop";
+import { FirstOrderPopup } from "@/components/layout/FirstOrderPopup";
+import { getCustomer } from "@/lib/customer/auth";
+import type { FirstOrderOffer } from "@/lib/types";
 import { MetaPixel } from "@/components/analytics/MetaPixel";
 import "@/styles/globals.css";
 
@@ -29,6 +32,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1 };
+
+/** The first-order popup is for people without an account only. */
+async function OfferForVisitors({ offer }: { offer: FirstOrderOffer }) {
+  return (await getCustomer()) ? null : <FirstOrderPopup offer={offer} />;
+}
 
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const { locale, t } = await getI18n();
@@ -53,6 +61,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           <MotionLayer />
           <CinematicHost />
           <BackToTop />
+          {settings?.firstOrderOffer?.enabled && <Suspense fallback={null}><OfferForVisitors offer={settings.firstOrderOffer} /></Suspense>}
           {isConfigured && <Suspense fallback={null}><ListChat whatsapp={settings?.store.whatsapp ?? null} /></Suspense>}
           {pixelIds.length > 0 && (
             <Suspense fallback={null}>

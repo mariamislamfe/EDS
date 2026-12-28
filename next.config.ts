@@ -28,6 +28,13 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "8mb" },
   },
   poweredByHeader: false,
+  // the Brands pages are gone: old links open the shop filtered by that brand
+  async redirects() {
+    return [
+      { source: "/brands", destination: "/shop", permanent: true },
+      { source: "/brands/:slug", destination: "/shop?brand=:slug", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

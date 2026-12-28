@@ -1,14 +1,15 @@
 import { MotionReady } from "@/components/fx/MotionLayer";
-import { browseProducts, getBanners, getHomeReviews, getSettings } from "@/lib/catalog";
+import { browseProducts, getBanners, getBrands, getHandoverPhotos, getSettings } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import type { CatalogProduct } from "@/lib/types";
-import { BestSellers, CategoryTiles, Journeys, LandingHero, OfferBanner, Reviews, WhyEds } from "@/components/home/Landing";
+import { BrandStrip } from "@/components/home/Sections";
+import { BestSellers, CategoryTiles, Journeys, LandingHero, OfferBanner, HandoverGallery, WhyEds } from "@/components/home/Landing";
 
 /* The homepage, laid out and illustrated as in the EDS design. */
 
 const L = "/home/landing";
-const DEFAULT_HERO = { src: `${L}/hero-hd.webp`, alt: "Dental mirror and explorers" };
+const DEFAULT_HERO = { src: `${L}/hero-hd.webp`, alt: "Dental mirror and explorers", layered: true };
 
 // the six tiles of the design, each opening the matching part of the store
 const TILES = [
@@ -24,13 +25,14 @@ const photoFirst = (list: CatalogProduct[]) => [...list.filter((p) => p.image_ur
 
 export default async function HomePage() {
   const { t } = await getI18n();
-  const [settings, best, sale, promos, slides, reviews] = await Promise.all([
+  const [settings, best, sale, promos, slides, photos, allBrands] = await Promise.all([
     getSettings(),
     browseProducts({ sort: "best", per_page: 8 }),
     browseProducts({ flag: "sale", per_page: 24 }),
     getBanners("home_promo"),
     getBanners("home_hero"),
-    getHomeReviews().catch(() => []),
+    getHandoverPhotos().catch(() => []),
+    getBrands(),
   ]);
   const on = (k: string) => settings.homeSections[k] !== false;
   const hh = settings.homeHero;
@@ -41,12 +43,15 @@ export default async function HomePage() {
   // the offer headline is the deepest real discount, unless a promo banner says otherwise
   const maxOff = sale.items.reduce((m, p) => (p.compare_at_price && p.compare_at_price > p.price ? Math.max(m, Math.round(100 * (1 - p.price / p.compare_at_price))) : m), 0);
   const promo = promos[0];
+  // the moving strip: real brands with products in the store, biggest first
+  const stocked = new Map(best.facets.brands.map((b) => [b.slug, b.count]));
+  const brands = allBrands.filter((b) => (stocked.get(b.slug) ?? 0) > 0).sort((a, b) => stocked.get(b.slug)! - stocked.get(a.slug)!).slice(0, 24);
 
   return (
     <>
       <LandingHero title={(hh.title_en || "Precision Starts Here.").trim()}
         subtitle={hh.subtitle_en || "Premium Dental Supplies for Students, Dentists & Clinics."}
-        slides={heroSlides} videoUrl={hh.video_url || "/about"} />
+        slides={heroSlides} />
 
       <Journeys items={[
         { world: "students", href: "/students", title: "Students", tagline: "Learn · Practice · Grow", image: hh.student_image || `${L}/journey-students-hd.webp` },
@@ -65,9 +70,10 @@ export default async function HomePage() {
           image={promo?.image_url || `${L}/offer-implant-hd.webp`} />
       )}
 
-      {on("best_sellers") && <BestSellers products={photoFirst(best.items)} locale="en" from={t.common.from} />}
+      {on("best_sellers") && <BestSellers products={photoFirst(best.items)} locale="en" t={t} />}
       {on("why") && <WhyEds />}
-      {on("testimonials") && <Reviews items={reviews} />}
+      {on("brands") && <BrandStrip brands={brands} title={t.home.brandsTitle} />}
+      {on("testimonials") && <HandoverGallery photos={photos} />}
       <MotionReady />
     </>
   );

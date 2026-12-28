@@ -22,18 +22,19 @@ export async function Footer() {
   const hours = s ? pick(locale, s.working_hours_en, s.working_hours_ar) : "";
 
   return (
-    <footer className="on-dark relative mt-24 overflow-hidden bg-navy-deep text-white/80">
+    <footer className="on-dark relative mt-12 lg:mt-16 overflow-hidden bg-navy-deep text-white/80">
       <div aria-hidden className="mm-grid-dark absolute inset-0 opacity-60" />
-      <div className="container-x relative flex flex-col gap-8 border-b border-white/10 pb-14 pt-20 lg:flex-row lg:items-end lg:justify-between">
-        <p className="display max-w-3xl text-[clamp(2.4rem,5.4vw,5rem)] leading-[0.92] text-white">
+      <p aria-hidden className="display pointer-events-none absolute -bottom-4 end-4 select-none text-[11rem] leading-none tracking-[-0.07em] text-white/[0.03] max-md:hidden">EDS</p>
+      <div className="container-x relative flex flex-col gap-4 border-b border-white/10 py-6 md:flex-row md:items-center md:justify-between lg:py-7">
+        <p className="display max-w-3xl text-[clamp(1.5rem,2.6vw,2.1rem)] leading-none text-white">
           Precision starts <span className="accent text-teal">here.</span>
         </p>
         <div className="flex flex-wrap gap-3">
-          <Link href="/students" className="btn btn-light btn-lg" data-magnetic>Student essentials</Link>
-          <Link href="/dentists" className="btn btn-outline-light btn-lg" data-magnetic>Professional supplies</Link>
+          <Link href="/students" className="btn btn-light" data-magnetic>Student essentials</Link>
+          <Link href="/dentists" className="btn btn-outline-light" data-magnetic>Professional supplies</Link>
         </div>
       </div>
-      <div className="container-x relative grid gap-12 py-16 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+      <div className="container-x relative grid gap-8 py-8 lg:py-9 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-3">
             <Image src="/brand/eds-mark.png" alt="" width={48} height={48} />
@@ -46,8 +47,8 @@ export async function Footer() {
         </div>
 
         <nav aria-label={t.nav.students}>
-          <p className="mb-4 font-display font-semibold text-white">{t.nav.students}</p>
-          <ul className="flex flex-col gap-2.5 text-sm">
+          <p className="mb-2.5 font-display font-semibold text-white">{t.nav.students}</p>
+          <ul className="flex flex-col gap-1.5 text-sm">
             {years.map((y) => (
               <li key={y.id}><Link className="hover:text-teal" href={`/students/${y.slug}`}>{pick(locale, y.name_en, y.name_ar)}</Link></li>
             ))}
@@ -56,8 +57,8 @@ export async function Footer() {
         </nav>
 
         <nav aria-label={t.footer.shop}>
-          <p className="mb-4 font-display font-semibold text-white">{t.footer.shop}</p>
-          <ul className="flex flex-col gap-2.5 text-sm">
+          <p className="mb-2.5 font-display font-semibold text-white">{t.footer.shop}</p>
+          <ul className="flex flex-col gap-1.5 text-sm">
             <li><Link className="hover:text-teal" href="/dentists">{t.nav.dentists}</Link></li>
             <li><Link className="hover:text-teal" href="/shop">{t.nav.shop}</Link></li>
             <li><Link className="hover:text-teal" href="/shop?sort=newest">{t.home.newTitle}</Link></li>
@@ -68,9 +69,9 @@ export async function Footer() {
         </nav>
 
         <div>
-          <p className="mb-4 font-display font-semibold text-white">{t.footer.contact}</p>
+          <p className="mb-2.5 font-display font-semibold text-white">{t.footer.contact}</p>
           {contact.length || address || hours ? (
-            <ul className="flex flex-col gap-2.5 text-sm">
+            <ul className="flex flex-col gap-1.5 text-sm">
               {contact.map((c) => (
                 <li key={c.href}><a className="hover:text-teal" href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" dir="ltr">{c.label}</a></li>
               ))}
@@ -83,10 +84,9 @@ export async function Footer() {
         </div>
       </div>
 
-      <p aria-hidden className="display pointer-events-none relative select-none whitespace-nowrap text-center text-[26vw] leading-[0.72] tracking-[-0.07em] text-white/[0.04]">EDS</p>
       <div className="relative border-t border-white/10">
         {/* bottom-left, clear of the floating "Check my list" button (bottom-right) */}
-        <div className="container-x flex flex-col items-center gap-1.5 pb-24 pt-5 text-xs text-white/50 sm:flex-row sm:gap-3 sm:pb-6 sm:pe-56">
+        <div className="container-x flex flex-col items-center gap-1.5 pb-20 pt-3 text-xs text-white/50 sm:flex-row sm:gap-3 sm:pb-3 sm:pe-56">
           <p>© {new Date().getFullYear()} Al Esraa Dental Store. {t.footer.rights}</p>
           <span aria-hidden className="hidden text-white/20 sm:inline">·</span>
           <p dir="ltr">
