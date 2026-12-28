@@ -12,23 +12,24 @@ const toLatinDigits = (s: string) => s.replace(/[٠-٩]/g, (d) => String(AR_DIGI
 export function normalizeTerm(s: string) {
   return toLatinDigits(s)
     .toLowerCase()
+    .normalize("NFC")
+    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي") // before NFD, which would split أ into two
     .normalize("NFD").replace(/[̀-ͯ]/g, "")          // Latin accents
     .replace(/[ً-ْـ]/g, "")                      // Arabic diacritics, tatweel
-    .replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").replace(/ؤ/g, "و").replace(/ئ/g, "ي")
     .replace(/\s+/g, " ")
     .trim();
 }
 
 // "1.", "2-", "(3)", "a)", "b- " and OCR junk like "@-" or "©-" at the start of a line
 // (a letter + dash only counts when a space follows, so "X-ray film" is kept)
-const BULLET = /^\s*(?:[-–—•*▪●○◦►✓✔☐□]+|\(?\d{1,3}\s*[.)\-:]|\(?[a-z]\s*(?:[.)]|-(?=\s))|[^\p{L}\p{N}\s]{1,2}\s*-(?=\s))\s*/iu;
+const BULLET = /^\s*(?:[-–—•*▪●○◦►✓✔☐□]+|\(?\d{1,3}\s*[.)\-:](?!\d)|\(?[a-z]\s*(?:[.)]|-(?=\s))|[^\p{L}\p{N}\s]{1,2}\s*-(?=\s))\s*/iu;
 // quantity patterns, tried in order; group 1 is the number
 const QTY: RegExp[] = [
   /(?:^|\s)(?:x|×|\*)\s*(\d{1,3})(?=\s|$)/i,                           // "x2", "× 3"
   /(?:^|\s)(\d{1,3})\s*(?:x|×|pcs?|pieces?|قطع[هة]?|قطعه|حبه|حبة)(?=\s|$)/i, // "2x", "3 pcs", "2 قطع"
   /(?:عدد|qty|quantity)\s*[:\-]?\s*(\d{1,3})/i,                       // "عدد 2", "qty: 4"
   /\(\s*(\d{1,3})\s*\)\s*$/,                                          // "... (2)"
-  /^(\d{1,2})\s+(?=\D)/,                                              // "2 mirrors"
+// a bare leading number ("2 mirrors" or "10 K") is settled by the matcher, which knows the sizes
 ];
 
 export function parseList(input: string, maxLines = 80): ParsedLine[] {
@@ -52,23 +53,10 @@ export function parseList(input: string, maxLines = 80): ParsedLine[] {
     }
     line = line.replace(/^[\s:–—-]+|[\s:–—-]+$/g, "").replace(/\s+/g, " ").slice(0, 120);
     // skip lines without at least two letters (page numbers, dividers)
-    if ((line.match(/[a-z؀-ۿ]/gi) ?? []).length < 2) continue;
+    // — except "10 K" / "H-25", which is how files are written
+    if ((line.match(/[a-z؀-ۿ]/gi) ?? []).length < 2 && !/^(?:[kh][\s#-]*\d{1,3}|#?\d{1,3}\s*[kh])$/i.test(line)) continue;
     out.push({ raw: row.trim().slice(0, 160), qty, text: line });
     if (out.length >= maxLines) break;
   }
   return out;
-}
-
-/** Replace the shop's alias words (whole words only, longest first) with the term to search for. */
-export function applyAliases(term: string, aliases: { alias_norm: string; term: string }[]) {
-  const swap = (s: string) => {
-    let t = ` ${s} `;
-    for (const a of aliases) {
-      const needle = ` ${a.alias_norm} `;
-      if (t.includes(needle)) t = t.split(needle).join(` ${normalizeTerm(a.term)} `);
-    }
-    return t;
-  };
-  // once as written, then again with the Arabic "the" (ال) dropped: "المرايه" -> "مرايه" -> "mirror"
-  return swap(swap(term).replace(/ ال(?=\S{3,})/g, " ")).replace(/\s+/g, " ").trim();
 }

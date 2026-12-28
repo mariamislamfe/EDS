@@ -1,16 +1,15 @@
 "use client";
 import Image from "next/image";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { Camera, Check, CheckCircle2, ListChecks, Loader2, MessageCircle, SendHorizontal, ShoppingBag, X } from "lucide-react";
-import { checkList, type ListItem, type ListOption } from "@/app/list-actions";
+import { Camera, ListChecks, Loader2, SendHorizontal, X } from "lucide-react";
+import { checkList } from "@/app/list-actions";
 import { readListPhoto } from "@/lib/ocr";
 import { formatPrice } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
-import { cart } from "@/lib/store";
 import { cn } from "@/lib/utils";
+import { ListResult, startState, type ListState } from "./ListResult";
 
 /*
  * "Check my list" as a chat: a floating button opens a chat window over the page.
@@ -21,9 +20,8 @@ import { cn } from "@/lib/utils";
  */
 
 const SAMPLE = "Mouth mirror x2\nTweezer\nكوريت عدد 1\nGlass slab\nWax knife";
-const unit = (o: ListOption) => (o.variants ? o.variants.min : o.price);
 
-type Result = { items: ListItem[]; pick: Record<number, string>; added: boolean };
+type Result = ListState;
 type Msg =
   | { id: number; from: "bot"; text: string; result?: Result }
   | { id: number; from: "me"; text: string };
@@ -72,11 +70,12 @@ export function ListChat({ whatsapp }: { whatsapp: string | null }) {
   useEffect(() => {
     if (!open) return;
     setTimeout(() => input.current?.focus({ preventScroll: true }), 60);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && setOpen(false);
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
-  useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }); }, [msgs, pending, ocr]);
+  // follow new messages only: changing an option inside an answer must not move the list
+  useEffect(() => { scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" }); }, [msgs.length, pending, ocr]);
 
   const say = (m: { from: "bot"; text: string; result?: Result } | { from: "me"; text: string }) => setMsgs((list) => [...list, { ...m, id: ++seq } as Msg]);
 
@@ -88,17 +87,13 @@ export function ListChat({ whatsapp }: { whatsapp: string | null }) {
     start(async () => {
       const r = await checkList(list).catch(() => ({ ok: false as const, error: "Something went wrong — please try again." }));
       if (!r.ok) { say({ from: "bot", text: r.error }); return; }
-      const pick: Record<number, string> = {};
-      r.items.forEach((it, i) => {
-        const inStock = it.options.filter((o) => o.in_stock);
-        const best = [...(inStock.length ? inStock : it.options)].sort((a, b) => unit(a) - unit(b))[0];
-        if (best) pick[i] = best.id;
-      });
-      const found = r.items.filter((it) => it.status !== "missing").length;
+      const found = r.items.filter((it) => it.status === "found").length, sizes = r.items.filter((it) => it.status === "size").length;
       say({
         from: "bot",
-        text: found ? `I found ${found} of ${r.items.length} items. I picked the lowest price for each — change any of them below.` : "I couldn't find these items in our store.",
-        result: { items: r.items, pick, added: false },
+        text: found
+          ? `I found ${found} of ${r.items.length} items and picked the closest match for each. Change any of them, or press − to leave one out.`
+          : sizes ? "We have these, but not in the size you wrote. The nearest alternatives are below." : "I couldn't find these items in our store.",
+        result: startState(r.items),
       });
     });
   };
@@ -170,9 +165,7 @@ export function ListChat({ whatsapp }: { whatsapp: string | null }) {
                 {m.id === HELLO.id && msgs.length === 1 && (
                   <button type="button" onClick={() => send(SAMPLE)} className="min-h-11 rounded-full bg-white px-4 text-sm font-medium text-teal-strong ring-1 ring-line hover:ring-teal">Try an example list</button>
                 )}
-                {m.result && <ResultCard r={m.result} egp={egp} whatsapp={whatsapp}
-                  onPick={(i, id) => update(m.id, (r) => ({ ...r, pick: { ...r.pick, [i]: id }, added: false }))}
-                  onAdded={() => update(m.id, (r) => ({ ...r, added: true }))} />}
+                {m.result && <ResultHolder id={m.id} r={m.result} update={update} egp={egp} whatsapp={whatsapp} />}
               </div>
             ))}
             {(pending || ocr) && (
@@ -206,83 +199,8 @@ export function ListChat({ whatsapp }: { whatsapp: string | null }) {
   );
 }
 
-function ResultCard({ r, egp, whatsapp, onPick, onAdded }: {
-  r: Result; egp: (n: number) => string; whatsapp: string | null;
-  onPick: (i: number, id: string) => void; onAdded: () => void;
-}) {
-  const rows = r.items.map((it, i) => ({ it, i, o: it.options.find((o) => o.id === r.pick[i]) ?? it.options[0] }));
-  const chosen = rows.filter((x) => x.o);
-  const total = chosen.reduce((n, { it, o }) => n + unit(o!) * it.qty, 0);
-  const addable = chosen.filter(({ o }) => o!.in_stock && !o!.variants);
-
-  const addAll = () => {
-    for (const { it, o } of addable) {
-      cart.add({ type: "product", id: o!.id, variantId: null, snapshot: { slug: o!.slug, name_en: o!.name, name_ar: null, image: o!.image, price: o!.price, variantLabel: null } }, it.qty);
-    }
-    onAdded();
-  };
-
-  return (
-    <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-line">
-      <ol className="divide-y divide-line">
-        {rows.map(({ it, i, o }) => (
-          <li key={i} className="p-3">
-            <p className="flex items-center gap-2 text-xs text-muted">
-              <span className="min-w-0 flex-1 truncate" dir="auto">{it.line}</span>
-              {it.qty > 1 && <span dir="ltr">× {it.qty}</span>}
-              {it.status === "found" && <CheckCircle2 className="size-3.5 shrink-0 text-success" aria-label="Found" />}
-              {it.status === "close" && <span className="shrink-0 font-medium text-warn">closest match</span>}
-            </p>
-            {!o ? (
-              <p className="mt-1.5 text-sm text-muted">
-                Not in our store.{" "}
-                {whatsapp && (
-                  <a href={`https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(`Do you have: ${it.line}`)}`} target="_blank" rel="noopener noreferrer"
-                    className="inline-flex min-h-11 items-center gap-1 font-medium text-navy underline underline-offset-4"><MessageCircle className="size-3.5" /> Ask on WhatsApp</a>
-                )}
-              </p>
-            ) : (
-              <div className="mt-1.5 flex items-center gap-2.5">
-                <Link href={`/products/${o.slug}`} className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-cloud">
-                  {o.image && <Image src={o.image} alt="" fill sizes="48px" className="object-contain p-1" />}
-                </Link>
-                <span className="min-w-0 flex-1">
-                  {it.options.length > 1 ? (
-                    <select value={o.id} onChange={(e) => onPick(i, e.target.value)} aria-label={`Option for ${it.line}`}
-                      className="w-full min-h-11 truncate rounded-lg border border-line bg-white px-2 text-[16px] font-medium text-ink sm:text-sm">
-                      {it.options.map((x) => (
-                        <option key={x.id} value={x.id} disabled={!x.in_stock}>
-                          {x.name}{x.brand ? ` · ${x.brand}` : ""} — {egp(unit(x))}{!x.in_stock ? " (out of stock)" : ""}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <Link href={`/products/${o.slug}`} className="line-clamp-2 text-sm font-medium leading-snug text-ink hover:underline">{o.name}</Link>
-                  )}
-                  {o.variants && <span className="mt-0.5 block text-xs text-muted">{o.variants.count} sizes — pick one on its page</span>}
-                  {!o.in_stock && <span className="mt-0.5 block text-xs text-danger">Out of stock</span>}
-                </span>
-                <span className="shrink-0 text-sm font-semibold tabular-nums text-navy" dir="ltr">{egp(unit(o))}</span>
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
-      {chosen.length > 0 && (
-        <div className="flex items-center justify-between gap-3 bg-mist/60 p-3">
-          <span className="text-sm">
-            <span className="block text-xs text-muted">Total</span>
-            <span className="font-semibold tabular-nums text-navy" dir="ltr">{egp(total)}</span>
-          </span>
-          {r.added ? (
-            <Link href="/cart" className="btn btn-primary btn-sm min-h-11"><Check className="size-4" /> View cart</Link>
-          ) : (
-            <button type="button" onClick={addAll} disabled={!addable.length} className="btn btn-primary btn-sm min-h-11">
-              <ShoppingBag className="size-4" /> Add {addable.length} to cart
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
+/** Keeps an answer's choices in the chat, so closing and reopening the window doesn't lose them. */
+function ResultHolder({ id, r, update, egp, whatsapp }: { id: number; r: Result; update: (id: number, fn: (r: Result) => Result) => void; egp: (n: number) => string; whatsapp: string | null }) {
+  const set = useCallback((fn: (r: Result) => Result) => update(id, fn), [id, update]);
+  return <ListResult s={r} set={set} egp={egp} whatsapp={whatsapp} />;
 }

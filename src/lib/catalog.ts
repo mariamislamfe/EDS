@@ -1,3 +1,5 @@
+import { LIST_INDEX_SQL } from "./list-index";
+import type { IndexProduct } from "./list-match";
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { cache } from "react";
@@ -40,6 +42,9 @@ export const getProductsByIds = cached("by-ids", async (ids: string[]): Promise<
   const rows = await q<CatalogProduct>(`select ${LIST_COLUMNS} from catalog_products where is_published and id = any($1::uuid[])`, [ids.slice(0, 60)]);
   return ids.map((id) => rows.find((r) => r.id === id)).filter(Boolean) as CatalogProduct[];
 });
+
+/** Every published product with its options, for matching customers' lists. */
+export const getListIndex = cached("list-index", () => q<IndexProduct>(LIST_INDEX_SQL));
 
 // ---------------- product detail ----------------
 export const getProduct = cache(
