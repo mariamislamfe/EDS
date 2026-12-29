@@ -175,7 +175,7 @@ function preselect(p: IndexProduct, query: Query, sizeName: string | null, sizeV
     if (sel[n]) continue;
     const values = [...new Set(left().map((v) => v.options[n]).filter(Boolean))];
     const asked = values.filter((x) => (query.taper && normalizeTerm(x) === query.taper) ||
-      tokens(clean(x)).some((t) => (isAttribute(t) || t.length > 3) && query.words.includes(t)));
+      tokens(clean(x)).some((t) => (isAttribute(t) || t.length > 3 || /^[a-d]\d$/.test(t)) && query.words.includes(t)));
     if (asked.length === 1) sel[n] = asked[0];
   }
   for (const n of names) {

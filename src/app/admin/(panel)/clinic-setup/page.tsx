@@ -9,11 +9,10 @@ export const metadata = { title: "Setup your clinic" };
 
 export default async function ClinicSetupAdmin() {
   await requireStaffPage();
-  const [projects, cats, packages, reviews] = await Promise.all([
+  const [projects, cats, packages] = await Promise.all([
     loadEntityRows("clinic_projects"),
     q<{ name_en: string }>(`select name_en from categories where in_clinic_setup and parent_id is null and is_visible order by sort_order, name_en`),
     q<{ n: number }>(`select count(*)::int as n from bundles where kind = 'clinic_setup'`),
-    loadEntityRows("clinic_reviews").catch(() => []),
   ]);
   return (
     <>
@@ -38,13 +37,8 @@ export default async function ClinicSetupAdmin() {
       </div>
       <div className="mt-8">
         <h2 className="mb-1 text-xl font-semibold">Clinics we equipped</h2>
-        <p className="mb-2 text-sm text-muted">Photos of finished clinics, shown as a gallery on the Setup your clinic page. One entry per photo.</p>
+        <p className="mb-2 text-sm text-muted">This is the feedback part of the Setup your clinic page: photos of the clinics you finished, with the doctor&apos;s name, the city and a short line. One entry per photo. Hidden while there are none.</p>
         <EntityManager entity="clinic_projects" rows={projects} />
-      </div>
-      <div className="mt-8">
-        <h2 className="mb-1 text-xl font-semibold">Dentist reviews</h2>
-        <p className="mb-2 text-sm text-muted">Reviews with photos of dentists receiving their clinic or equipment, shown low on the page. Hidden while there are none.</p>
-        <EntityManager entity="clinic_reviews" rows={reviews} />
       </div>
     </>
   );

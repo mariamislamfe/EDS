@@ -23,6 +23,8 @@ export function ProductCard({ product: p, locale, t, priority = false, className
   const pct = discountPercent(p.price, p.compare_at_price);
   const href = `/products/${encodeURIComponent(p.slug)}`;
   const sizes = "(min-width:1280px) 18vw, (min-width:768px) 26vw, 46vw";
+  // "#s" marks an imported photo that is already small: served as it is, it uses no image optimisation quota
+  const asIs = (url: string) => url.endsWith("#s");
   const second = p.brand_name ?? p.product_type;
 
   return (
@@ -32,10 +34,10 @@ export function ProductCard({ product: p, locale, t, priority = false, className
           <span className="absolute inset-[9%]">
             {p.image_url ? (
               <>
-                <Image src={p.image_url} alt="" fill priority={priority} sizes={sizes}
+                <Image src={p.image_url} alt="" fill priority={priority} sizes={sizes} unoptimized={asIs(p.image_url)}
                   className={cn("cutout object-contain transition-[transform,opacity] duration-700 ease-[var(--ease-out-soft)] group-hover:scale-[1.04]", !p.in_stock && "opacity-60", p.image_url_2 && "md:group-hover:opacity-0")} />
                 {p.image_url_2 && (
-                  <Image src={p.image_url_2} alt="" aria-hidden fill loading="lazy" sizes={sizes}
+                  <Image src={p.image_url_2} alt="" aria-hidden fill loading="lazy" sizes={sizes} unoptimized={asIs(p.image_url_2)}
                     className="cutout hidden object-contain opacity-0 transition-opacity duration-700 md:block md:group-hover:opacity-100" />
                 )}
               </>

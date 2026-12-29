@@ -12,8 +12,7 @@ const SLIDE_MS = 6000;
 /**
  * The hero photo: it fills the end half of the hero and melts into the page on
  * the text side. Several photos (Admin → Banners → Homepage hero slideshow)
- * cross-fade; only the visible photo and the next one are loaded. The "01 /"
- * counter sits at the bottom corner, as in the design.
+ * cross-fade; only the visible photo and the next one are loaded.
  */
 export function HeroSlides({ slides }: { slides: HeroSlide[] }) {
   const n = slides.length;
@@ -41,15 +40,6 @@ export function HeroSlides({ slides }: { slides: HeroSlide[] }) {
       {slides[0]?.layered && (
         <div className={cn("absolute inset-0 transition-opacity duration-1000", i === 0 ? "opacity-100" : "opacity-0")}><HeroLayers /></div>
       )}
-      <p className="absolute bottom-6 end-6 flex items-center gap-2 font-sans text-sm text-navy-deep lg:bottom-10 lg:end-10" dir="ltr" aria-hidden>
-        <span className="font-semibold">{String(i + 1).padStart(2, "0")}</span>
-        <span className="text-navy-deep/35">/</span>
-        <span className="flex items-center gap-1 text-navy-deep/35">
-          {Array.from({ length: Math.max(2, n) }, (_, k) => (
-            <span key={k} className={cn("block rounded-full bg-current transition-all", k === i ? "h-1 w-3 text-navy-deep" : "size-1")} />
-          ))}
-        </span>
-      </p>
     </div>
   );
 }

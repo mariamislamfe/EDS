@@ -113,3 +113,10 @@ test("a synonym can point at one product or a whole category", () => {
   assert.deepEqual(run("العجيبه x2", m).names, ["Tweezer"]);
   assert.ok(run("ادوات العمليات", m).options.every((o) => o.product.categories.includes(c)));
 });
+
+test("a shade written in the list is chosen", () => {
+  const p = { id: "ruby", slug: "ruby", name: "Ruby Composite 4g", name_ar: null, brand: "Ruby", image: null, price: 179, compare_at_price: null, in_stock: true, sales: 0, option_names: ["Shade"], categories: [],
+    variants: ["A2", "A3"].map((s) => ({ id: s, options: { Shade: s }, price: 179, compare_at_price: null, in_stock: true })) };
+  const r = matchLine({ text: "Composite A2", qty: 1 }, buildMatcher([p], []));
+  assert.deepEqual(r.options[0].preselect, { Shade: "A2" });
+});

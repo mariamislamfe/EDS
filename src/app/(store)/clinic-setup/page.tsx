@@ -3,11 +3,10 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { MapPin } from "lucide-react";
-import { browseProducts, getBundles, getCategoryCounts, getClinicReviews, getClinicProductIds, getClinicProjects, getSettings } from "@/lib/catalog";
+import { browseProducts, getBundles, getCategoryCounts, getClinicProductIds, getClinicProjects, getSettings } from "@/lib/catalog";
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import { BundleCard } from "@/components/commerce/BundleCard";
-import { ClinicReviews } from "@/components/clinic/ClinicReviews";
 import { Shelves } from "@/components/commerce/Shelves";
 import { SectionJump } from "@/components/catalog/SectionJump";
 import { CategoryStrip, stripItems } from "@/components/catalog/CategoryStrip";
@@ -25,9 +24,9 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
   const [sp, { t, locale }] = await Promise.all([searchParams, getI18n()]);
   const who = typeof sp.for === "string" ? sp.for : undefined;
   const audience = who === "student" || who === "dentist" ? who : undefined;
-  const [allBundles, cats, projects, settings, reviews, ids] = await Promise.all([
+  const [allBundles, cats, projects, settings, ids] = await Promise.all([
     getBundles({ kind: "clinic_setup" }), getCategoryCounts(), getClinicProjects().catch(() => []), getSettings(),
-    getClinicReviews().catch(() => []), getClinicProductIds(),
+    getClinicProductIds(),
   ]);
   const bundles = audience ? allBundles.filter((b) => b.audience === audience || b.audience === "both") : allBundles;
   const backdrop = settings.homeHero.clinic_image || "/home/door-clinic.webp";
@@ -85,7 +84,7 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
                 <SectionJump label="Jump to a section" items={[
                   ...(allBundles.length ? [{ id: "packages", label: "Ready packages", count: allBundles.length }] : []),
                   ...sections.map((x) => ({ id: `shelf-${x.id}`, label: x.title, count: x.count })),
-                  ...(reviews.length ? [{ id: "reviews", label: "Dentist reviews" }] : []),
+                  ...(projects.length ? [{ id: "clinics", label: "Clinics we equipped", count: projects.length }] : []),
                 ]} />
                 <Link href="/clinic-setup?view=all" className="btn h-12 bg-white text-navy-deep hover:bg-teal">Browse all categories</Link>
               </div>
@@ -149,7 +148,6 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
             <Link href="/clinic-setup?view=all" className="btn btn-primary h-12">Browse all categories <span className="opacity-60" dir="ltr">{ids.length}</span></Link>
           </div>
           {projects.length > 0 && <ClinicGallery projects={projects} locale={locale} />}
-          <ClinicReviews items={reviews} />
         </>
       )}
       <MotionReady />
@@ -160,7 +158,7 @@ export default async function ClinicSetupPage({ searchParams }: { searchParams: 
 /** Photos of clinics EDS has equipped (Admin → Setup your clinic). The first photo leads, larger. */
 function ClinicGallery({ projects, locale }: { projects: Awaited<ReturnType<typeof getClinicProjects>>; locale: "en" | "ar" }) {
   return (
-    <section className="on-dark bg-navy-deep py-16 text-white lg:py-24" aria-labelledby="clinics-title">
+    <section id="clinics" className="on-dark scroll-mt-16 bg-navy-deep py-16 text-white lg:py-24" aria-labelledby="clinics-title">
       <div className="container-x">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -169,7 +167,7 @@ function ClinicGallery({ projects, locale }: { projects: Awaited<ReturnType<type
               Real rooms, <span className="accent text-teal">opened with EDS.</span>
             </h2>
           </div>
-          <p className="font-mono text-xs uppercase tracking-[0.14em] text-white/55" dir="ltr">{projects.length} clinics</p>
+          <p className="font-mono text-xs uppercase tracking-[0.14em] text-white/55" dir="ltr">{projects.length} {projects.length === 1 ? "photo" : "photos"}</p>
         </div>
         <ul className="grid auto-rows-[15rem] gap-3 sm:grid-cols-2 sm:auto-rows-[17rem] lg:grid-cols-4" data-stagger>
           {projects.map((p, i) => {

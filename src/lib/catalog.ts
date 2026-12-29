@@ -19,8 +19,8 @@ import type {
 const TAG = "catalog";
 const REVALIDATE = 120;
 
-function cached<A extends unknown[], R>(key: string, fn: (...args: A) => Promise<R>) {
-  return unstable_cache(fn, [key], { tags: [TAG], revalidate: REVALIDATE });
+function cached<A extends unknown[], R>(key: string, fn: (...args: A) => Promise<R>, revalidate = REVALIDATE) {
+  return unstable_cache(fn, [key], { tags: [TAG], revalidate });
 }
 
 const LIST_COLUMNS =
@@ -44,7 +44,8 @@ export const getProductsByIds = cached("by-ids", async (ids: string[]): Promise<
 });
 
 /** Every published product with its options, for matching customers' lists. */
-export const getListIndex = cached("list-index", () => q<IndexProduct>(LIST_INDEX_SQL));
+// (the whole catalogue, so it is re-read at most hourly; a save in the dashboard refreshes it at once)
+export const getListIndex = cached("list-index", () => q<IndexProduct>(LIST_INDEX_SQL), 3600);
 
 // ---------------- product detail ----------------
 export const getProduct = cache(
@@ -330,11 +331,6 @@ export type HandoverPhoto = { id: string; image_url: string; caption_en: string 
 /** Homepage "Trusted by Thousands": photos of customers receiving their orders (Admin → Homepage & banners). */
 export const getHandoverPhotos = cached("handover-photos", async (): Promise<HandoverPhoto[]> =>
   q<HandoverPhoto>(`select id, image_url, caption_en, caption_ar from handover_photos where is_visible order by sort_order, created_at desc limit 40`));
-
-export type ClinicReview = { id: string; name: string; place: string | null; quote: string; image_url: string | null; image_url_2: string | null; image_url_3: string | null };
-/** Dentists' reviews with photos on Setup your clinic (Admin → Setup your clinic). */
-export const getClinicReviews = cached("clinic-reviews", async (): Promise<ClinicReview[]> =>
-  q<ClinicReview>(`select id, name, place, quote, image_url, image_url_2, image_url_3 from clinic_reviews where is_visible order by sort_order, created_at desc limit 40`));
 
 export type ClinicProject = { id: string; title_en: string; title_ar: string | null; location: string | null; text_en: string | null; text_ar: string | null; image_url: string };
 /** Clinics EDS has equipped (Admin → Setup your clinic). */
