@@ -1,4 +1,5 @@
 "use server";
+import { revalidateTag } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { one, tx } from "@/lib/db";
@@ -134,6 +135,7 @@ export async function placeOrder(input: unknown): Promise<{ ok: true; id: string
       return placed;
     });
     if (r.repeat) return { ok: true, id: r.id, token: r.access_token, number: r.order_number, account: Boolean(me) };
+    revalidateTag("catalog", "max"); // the stock changed
     const customerId = me?.id ?? null;
     if (customerId) {
       // remember the delivery details on the account

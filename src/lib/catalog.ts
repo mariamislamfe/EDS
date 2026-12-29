@@ -13,15 +13,28 @@ import type {
 /**
  * Public catalog reads (published content only). Every function is cached with
  * the "catalog" tag, re-validated whenever an admin saves anything
- * (lib/admin/actions.ts → refreshStorefront), with a time-based fallback so
- * stock levels never go stale for long.
+ * (lib/admin/actions.ts → refreshStorefront) and whenever an order changes the
+ * stock. Otherwise the database is left asleep: the time-based fallback is a day.
+ * Campaigns and banners that start or end on a date switch on time (see phase).
  */
 const TAG = "catalog";
-const REVALIDATE = 120;
+const REVALIDATE = 86_400;
+// a new deployment starts from fresh data
+const VERSION = process.env.VERCEL_GIT_COMMIT_SHA ?? "local";
 
 function cached<A extends unknown[], R>(key: string, fn: (...args: A) => Promise<R>, revalidate = REVALIDATE) {
-  return unstable_cache(fn, [key], { tags: [TAG], revalidate });
+  const read = unstable_cache((_phase: number, ...args: A) => fn(...args), [key, VERSION], { tags: [TAG], revalidate });
+  return async (...args: A) => read(await phase(), ...args);
 }
+
+/** The dates on which a campaign or a banner starts or ends. */
+const getSwitchDates = unstable_cache(async () => (await q<{ t: number }>(
+  `select distinct extract(epoch from t)::float8 * 1000 as t from (
+     select unnest(array[starts_at, ends_at]) as t from campaigns where is_active
+     union all select unnest(array[starts_at, ends_at]) from banners where is_active) x where t is not null`)).map((r) => r.t),
+  ["switch-dates", VERSION], { tags: [TAG], revalidate: REVALIDATE });
+/** How many of those dates have passed: part of every cache key, so prices change on time without polling. */
+const phase = cache(async () => { const now = Date.now(); return (await getSwitchDates()).filter((t) => t <= now).length; });
 
 const LIST_COLUMNS =
   "id, slug, sku, name_en, name_ar, short_description_en, short_description_ar, brand_id, brand_name, brand_slug, primary_category_id, product_type, audience, is_published, is_featured, is_best_seller, is_new_arrival, sales_count, created_at, option_names, base_price, price, compare_at_price, image_url, image_url_2, in_stock, has_variants";
@@ -44,8 +57,8 @@ export const getProductsByIds = cached("by-ids", async (ids: string[]): Promise<
 });
 
 /** Every published product with its options, for matching customers' lists. */
-// (the whole catalogue, so it is re-read at most hourly; a save in the dashboard refreshes it at once)
-export const getListIndex = cached("list-index", () => q<IndexProduct>(LIST_INDEX_SQL), 3600);
+// (the whole catalogue, so it is re-read at most daily; a save in the dashboard refreshes it at once)
+export const getListIndex = cached("list-index", () => q<IndexProduct>(LIST_INDEX_SQL));
 
 // ---------------- product detail ----------------
 export const getProduct = cache(
@@ -368,3 +381,13 @@ export const getProductReviews = cached("reviews", async (productId: string) => 
   ]);
   return { reviews: list, count: stats?.n ?? 0, average: stats?.avg ?? null };
 });
+
+/** Every public address, for the sitemap: search engines ask for it often. */
+export const getSitemapRows = cached("sitemap", async () =>
+  q<{ path: string; updated_at: string | null }>(`
+    select '/products/' || slug as path, updated_at from products where is_published
+    union all select '/students/' || slug, null from academic_years where is_enabled
+    union all select '/dentists?specialty=' || slug, null from specialties where is_visible
+    union all select '/categories/' || slug, null from categories where is_visible
+    union all select '/bundles/' || slug, updated_at from bundles where is_published
+    limit 10000`));

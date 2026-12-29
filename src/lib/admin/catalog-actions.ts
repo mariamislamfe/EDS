@@ -1,4 +1,5 @@
 "use server";
+import { revalidateTag } from "next/cache";
 import { after } from "next/server";
 import sanitizeHtml from "sanitize-html";
 import sharp from "sharp";
@@ -254,11 +255,17 @@ export async function uploadMedia(form: FormData): Promise<{ ok: true; url: stri
   // The storefront never serves the original: every upload becomes a WebP of at most 2000 px.
   let body: Buffer;
   try {
-    body = await sharp(input, { animated: meta.format === "gif" || meta.format === "webp", limitInputPixels: 80_000_000 })
-      .rotate()
-      .resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 80, effort: 5 })
-      .toBuffer();
+    // …and of at most 200 KB where possible: step the quality, then the size, down until it fits.
+    const steps = [[2000, 80], [2000, 70], [1600, 72], [1400, 66], [1200, 60]] as const;
+    body = Buffer.alloc(0);
+    for (const [side, quality] of steps) {
+      body = await sharp(input, { animated: meta.format === "gif" || meta.format === "webp", limitInputPixels: 80_000_000 })
+        .rotate()
+        .resize({ width: side, height: side, fit: "inside", withoutEnlargement: true })
+        .webp({ quality, effort: 4 })
+        .toBuffer();
+      if (body.length <= 200 * 1024) break;
+    }
   } catch {
     return { ok: false, error: "We couldn't process that image — try saving it as JPG and upload again." };
   }
@@ -447,6 +454,7 @@ export async function updateOrderStatus(orderId: string, status: string, note: s
   if (!p.success) return { ok: false, error: "Invalid status" };
   try {
     await q(`select public.set_order_status($1, $2::order_status, $3, $4)`, [p.data.orderId, p.data.status, p.data.note, null]);
+    revalidateTag("catalog", "max"); // a cancelled order puts its stock back
     return { ok: true };
   } catch (e) {
     if (String((e as Error).message).includes("deposit_unpaid")) return { ok: false, error: "The deposit isn't paid yet, so this order can't be confirmed or shipped. Record the payment first." };
