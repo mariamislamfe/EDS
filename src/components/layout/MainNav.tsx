@@ -156,7 +156,7 @@ function StudentsPanel({ years }: { years: Year[] }) {
         <SideHead label="Students" href="/students" title="All student essentials" />
         <Link href="/bundles" className={sideLink}>Ready-made kits</Link>
         <Link href="/list-check" className={sideLink}>Check my university list</Link>
-        <Link href="/shop?audience=student" className={sideLink}>Shop all student products</Link>
+        <Link href="/shop/browse?audience=student" className={sideLink}>Shop all student products</Link>
         <p className="mt-auto text-sm leading-relaxed text-white/55">Every year comes with its own categories and checklist.</p>
       </div>
     </div>
@@ -201,14 +201,14 @@ function DentistsPanel({ specialties, categories }: { specialties: Item[]; categ
     <div className="grid grid-cols-[1.5fr_1fr_15rem] gap-10">
       <div>
         <p className="eyebrow mb-4">Categories</p>
-        <CategoryTiles categories={categories} href={(slug) => `/dentists?category=${encodeURIComponent(slug)}`} />
+        <CategoryTiles categories={categories} href={(slug) => `/dentists/browse?category=${encodeURIComponent(slug)}`} />
       </div>
       <div>
         <p className="eyebrow mb-4">Specialties</p>
         <ul className="grid gap-0.5">
           {specialties.map((s, i) => (
             <li key={s.slug}>
-              <Link href={`/dentists?specialty=${encodeURIComponent(s.slug)}`} className="group/s flex items-baseline gap-3 rounded-lg py-1.5 text-white/85 hover:text-teal">
+              <Link href={`/dentists/browse?specialty=${encodeURIComponent(s.slug)}`} className="group/s flex items-baseline gap-3 rounded-lg py-1.5 text-white/85 hover:text-teal">
                 <span className="w-6 font-mono text-[0.7rem] text-white/40">{String(i + 1).padStart(2, "0")}</span>
                 <span className="text-[1rem] transition-transform duration-300 group-hover/s:translate-x-1">{s.name}</span>
                 {s.count ? <span className="text-xs text-white/40" dir="ltr">{s.count}</span> : null}
@@ -220,7 +220,7 @@ function DentistsPanel({ specialties, categories }: { specialties: Item[]; categ
       <div className={side}>
         <SideHead label="Dentists" href="/dentists" title="Professional supplies" />
         <Link href="/clinic-setup" className={sideLink}>Setup your clinic</Link>
-        <Link href="/shop?audience=dentist" className={sideLink}>Shop all clinic products</Link>
+        <Link href="/shop/browse?audience=dentist" className={sideLink}>Shop all clinic products</Link>
         <Link href="/offers" className={sideLink}>Offers</Link>
       </div>
     </div>
@@ -233,7 +233,7 @@ function ClinicPanel({ categories, packages }: { categories: Item[]; packages: P
       <div>
         <p className="eyebrow mb-4">Equip the room</p>
         {categories.length ? (
-          <CategoryTiles categories={categories} href={(slug) => `/clinic-setup?category=${encodeURIComponent(slug)}`} />
+          <CategoryTiles categories={categories} href={(slug) => `/clinic-setup/browse?category=${encodeURIComponent(slug)}`} />
         ) : (
           <p className="text-sm text-white/60">Chairs, sterilisation and X-ray sections are on their way.</p>
         )}
@@ -261,7 +261,7 @@ function ClinicPanel({ categories, packages }: { categories: Item[]; packages: P
       <div className={side}>
         <SideHead label="Setup your clinic" href="/clinic-setup" title="Open your clinic" />
         {packages.length > 0 && <Link href="/clinic-setup#packages" className={sideLink}>All packages</Link>}
-        <Link href="/clinic-setup?view=all" className={sideLink}>Browse all clinic equipment</Link>
+        <Link href="/clinic-setup/browse?view=all" className={sideLink}>Browse all clinic equipment</Link>
         <Link href="/list-check" className={sideLink}>Send us your clinic list</Link>
         <p className="mt-auto text-sm leading-relaxed text-white/55">From the first chair to the last bur — and photos of clinics we have equipped.</p>
       </div>

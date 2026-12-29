@@ -49,8 +49,8 @@ export function MobileMenu({ t, years, specialties, clinicCats }: {
             <Link prefetch={false} href="/" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">{t.nav.home}</Link>
             <Link prefetch={false} href="/shop" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">Shop</Link>
             <Group {...groupProps("students")} title="For Students" href="/students" items={years} link={(s) => `/students/${s}`} />
-            <Group {...groupProps("dentists")} title="For Dentists" href="/dentists" items={specialties} link={(s) => `/dentists?specialty=${encodeURIComponent(s)}`} />
-            <Group {...groupProps("clinic")} title="Clinic Setup" href="/clinic-setup" items={clinicCats} link={(s) => `/clinic-setup?category=${encodeURIComponent(s)}`} />
+            <Group {...groupProps("dentists")} title="For Dentists" href="/dentists" items={specialties} link={(s) => `/dentists/browse?specialty=${encodeURIComponent(s)}`} />
+            <Group {...groupProps("clinic")} title="Clinic Setup" href="/clinic-setup" items={clinicCats} link={(s) => `/clinic-setup/browse?category=${encodeURIComponent(s)}`} />
             <Link prefetch={false} href="/about" className="border-b border-line py-4 font-display text-xl font-semibold text-navy">About Us</Link>
             <div className="mt-6 flex flex-col gap-1 text-[0.95rem]">
               <Link prefetch={false} href="/account" className="py-2">My account & orders</Link>

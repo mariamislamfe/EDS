@@ -183,7 +183,7 @@ export function HeroBanner({ lead, accent, subtitle, slides, stats, proof }: {
           <form role="search" onSubmit={(e) => {
             e.preventDefault();
             if (active >= 0 && items[active]) return go(`/products/${encodeURIComponent(items[active].slug)}`);
-            if (q.trim()) go(`/shop?q=${encodeURIComponent(q.trim())}`);
+            if (q.trim()) go(`/shop/browse?q=${encodeURIComponent(q.trim())}`);
           }}>
             <label className="group flex h-[clamp(3.2rem,7svh,3.75rem)] items-center gap-3 rounded-full border border-white/20 bg-white/[0.1] pe-1.5 ps-5 shadow-[0_20px_60px_-25px_rgb(101_194_199/0.55)] backdrop-blur-xl transition-colors focus-within:border-teal/70 focus-within:bg-white/[0.14]">
               <Search className="size-5 shrink-0 text-white/70" />
@@ -235,7 +235,7 @@ export function HeroBanner({ lead, accent, subtitle, slides, stats, proof }: {
                       </li>
                     ))}
                     <li>
-                      <button type="button" onClick={() => go(`/shop?q=${encodeURIComponent(q.trim())}`)} className="w-full rounded-xl p-2.5 text-start text-sm font-medium text-teal-strong hover:bg-cloud">
+                      <button type="button" onClick={() => go(`/shop/browse?q=${encodeURIComponent(q.trim())}`)} className="w-full rounded-xl p-2.5 text-start text-sm font-medium text-teal-strong hover:bg-cloud">
                         See all results for “{q.trim()}”
                       </button>
                     </li>

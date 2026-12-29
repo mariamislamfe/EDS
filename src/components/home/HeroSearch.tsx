@@ -58,7 +58,7 @@ export function HeroSearch() {
       <form role="search" onSubmit={(e) => {
         e.preventDefault();
         if (active >= 0 && items[active]) return go(`/products/${encodeURIComponent(items[active].slug)}`);
-        if (q.trim()) go(`/shop?q=${encodeURIComponent(q.trim())}`);
+        if (q.trim()) go(`/shop/browse?q=${encodeURIComponent(q.trim())}`);
       }}>
         <label className="flex h-[3.6rem] items-center gap-3 rounded-full border border-navy-deep/10 bg-white pe-1.5 ps-5 shadow-[0_24px_50px_-28px_rgb(2_42_82/0.55)] transition-colors focus-within:border-teal-strong">
           <Search className="size-5 shrink-0 text-teal-strong" />
@@ -111,7 +111,7 @@ export function HeroSearch() {
                     </li>
                   ))}
                 </ul>
-                <button type="button" onClick={() => go(`/shop?q=${encodeURIComponent(q.trim())}`)} className="min-h-11 w-full rounded-xl px-2.5 text-start text-sm font-medium text-teal-strong hover:bg-cloud">
+                <button type="button" onClick={() => go(`/shop/browse?q=${encodeURIComponent(q.trim())}`)} className="min-h-11 w-full rounded-xl px-2.5 text-start text-sm font-medium text-teal-strong hover:bg-cloud">
                   See all results for “<bdi>{q.trim()}</bdi>”
                 </button>
               </>

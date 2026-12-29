@@ -453,3 +453,6 @@
 @keyframes offer-pop { from { opacity: 0; transform: translateY(18px) scale(.98); } }
 @keyframes offer-shade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .offer-pop, .offer-shade { animation: none; } }
+
+/* filtering a page swaps it in place: its opening animation must not play again */
+.no-intro .animate-rise { animation: none; }

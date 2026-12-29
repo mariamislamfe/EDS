@@ -445,7 +445,7 @@ function CategorySearch({ items, onPick, onFocus }: { items: CarouselCategory[];
           ) : (
             <div id={listId} role="listbox" aria-label="Categories" className="px-4 py-3 text-sm">
               <p className="text-slate-500">No category matches “<span className="break-all">{q.trim()}</span>”.</p>
-              <Link href={`/shop?q=${encodeURIComponent(q.trim())}`} className="mt-1 inline-flex min-h-11 items-center gap-1.5 font-medium text-navy hover:underline">
+              <Link href={`/shop/browse?q=${encodeURIComponent(q.trim())}`} className="mt-1 inline-flex min-h-11 items-center gap-1.5 font-medium text-navy hover:underline">
                 Search all products instead <ArrowRight className="size-4" />
               </Link>
             </div>

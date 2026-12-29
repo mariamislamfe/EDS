@@ -94,10 +94,10 @@ export default async function StudentsPage() {
           title={<h2 className="display text-[clamp(2rem,4.4vw,3.6rem)] leading-[0.95]">Shop by <span className="accent text-teal-strong">section.</span></h2>} />
       ) : (
         <>
-          <ProductRailSection title={t.students.essentials} products={essentials.items} t={t} locale={locale} href="/shop?audience=student" linkLabel={t.common.seeAll} />
-          <ProductRailSection title={t.students.popular} products={popular.items} t={t} locale={locale} href="/shop?audience=student&sort=best" linkLabel={t.common.seeAll} />
+          <ProductRailSection title={t.students.essentials} products={essentials.items} t={t} locale={locale} href="/shop/browse?audience=student" linkLabel={t.common.seeAll} />
+          <ProductRailSection title={t.students.popular} products={popular.items} t={t} locale={locale} href="/shop/browse?audience=student&sort=best" linkLabel={t.common.seeAll} />
           <ProductRailSection title={t.students.offers} products={offers.items} t={t} locale={locale} href="/offers" linkLabel={t.common.seeAll} />
-          <ProductRailSection title={t.students.newArrivals} products={fresh.items} t={t} locale={locale} href="/shop?audience=student&sort=newest" linkLabel={t.common.seeAll} />
+          <ProductRailSection title={t.students.newArrivals} products={fresh.items} t={t} locale={locale} href="/shop/browse?audience=student&sort=newest" linkLabel={t.common.seeAll} />
         </>
       )}
 
@@ -106,7 +106,7 @@ export default async function StudentsPage() {
           <p className="max-w-xl font-display text-xl font-semibold text-navy">Got your list from the faculty? Paste it or snap a photo — we&apos;ll tell you what&apos;s in stock.</p>
           <div className="flex gap-3">
             <Link href="/list-check" className="btn btn-primary"><Sparkles className="size-4" /> Check my list</Link>
-            <Link href="/shop?audience=student" className="btn btn-ghost">{t.nav.shop}</Link>
+            <Link href="/shop/browse?audience=student" className="btn btn-ghost">{t.nav.shop}</Link>
           </div>
         </div>
       </section>

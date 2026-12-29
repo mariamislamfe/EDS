@@ -34,7 +34,13 @@ const getSwitchDates = unstable_cache(async () => (await q<{ t: number }>(
      union all select unnest(array[starts_at, ends_at]) from banners where is_active) x where t is not null`)).map((r) => r.t),
   ["switch-dates", VERSION], { tags: [TAG], revalidate: REVALIDATE });
 /** How many of those dates have passed: part of every cache key, so prices change on time without polling. */
-const phase = cache(async () => { const now = Date.now(); return (await getSwitchDates()).filter((t) => t <= now).length; });
+const phase = cache(async () => {
+  const now = Date.now(), dates = await getSwitchDates();
+  const next = Math.min(...dates.filter((t) => t > now));
+  // a page built ahead of time is rebuilt when the next of these dates arrives
+  if (next - now < REVALIDATE * 1000) await unstable_cache(async () => next, ["switch-at", VERSION, String(next)], { tags: [TAG], revalidate: Math.max(1, Math.ceil((next - now) / 1000)) })();
+  return dates.filter((t) => t <= now).length;
+});
 
 const LIST_COLUMNS =
   "id, slug, sku, name_en, name_ar, short_description_en, short_description_ar, brand_id, brand_name, brand_slug, primary_category_id, product_type, audience, is_published, is_featured, is_best_seller, is_new_arrival, sales_count, created_at, option_names, base_price, price, compare_at_price, image_url, image_url_2, in_stock, has_variants";
@@ -387,7 +393,7 @@ export const getSitemapRows = cached("sitemap", async () =>
   q<{ path: string; updated_at: string | null }>(`
     select '/products/' || slug as path, updated_at from products where is_published
     union all select '/students/' || slug, null from academic_years where is_enabled
-    union all select '/dentists?specialty=' || slug, null from specialties where is_visible
+    union all select '/dentists/browse?specialty=' || slug, null from specialties where is_visible
     union all select '/categories/' || slug, null from categories where is_visible
     union all select '/bundles/' || slug, updated_at from bundles where is_published
     limit 10000`));

@@ -186,7 +186,7 @@ export function BestSellers({ products, locale, t }: { products: CatalogProduct[
           <h2 id="best-title" className={h2}>Best Sellers</h2>
           <p className="mt-1 text-[0.95rem] text-[#5a6b7d]">Most trusted. Most purchased.</p>
         </div>
-        <HeadLink href="/shop?sort=best">View All</HeadLink>
+        <HeadLink href="/shop/browse?sort=best">View All</HeadLink>
       </div>
       <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-5">
         {products.slice(0, 4).map((p) => <li key={p.id}><ProductCard product={p} locale={locale} t={t} /></li>)}

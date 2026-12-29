@@ -84,6 +84,7 @@ export async function Listing({ basePath, searchParams, fixed = {}, side, keep =
   return (
     <div className="grid gap-8 lg:grid-cols-[15.5rem_1fr] lg:gap-12">
       <FilterPanel
+        basePath={basePath} current={current}
         facets={result.facets}
         total={result.total}
         locked={locked}
@@ -109,7 +110,7 @@ export async function Listing({ basePath, searchParams, fixed = {}, side, keep =
           <p className="text-sm text-muted" aria-live="polite">
             {result.total === 1 ? t.common.result1 : fmt(t.common.results, { n: result.total })}
           </p>
-          <SortSelect />
+          <SortSelect basePath={basePath} current={current} />
         </div>
         {chips.length > 0 && (
           <ul className="mb-6 flex flex-wrap gap-2">

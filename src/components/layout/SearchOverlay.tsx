@@ -29,7 +29,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
   const go = (href: string) => { onClose(); router.push(href); };
   const submit = () => {
     if (active >= 0 && items[active]) return go(`/products/${encodeURIComponent(items[active].slug)}`);
-    if (q.trim()) go(`/shop?q=${encodeURIComponent(q.trim())}`);
+    if (q.trim()) go(`/shop/browse?q=${encodeURIComponent(q.trim())}`);
   };
 
   // rendered on <body>: inside the header's glass capsule (backdrop-filter) a fixed
@@ -92,7 +92,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
                     </li>
                   ))}
                   <li>
-                    <button type="button" onClick={() => go(`/shop?q=${encodeURIComponent(q.trim())}`)} className="w-full rounded-2xl p-3 text-start text-sm font-medium text-teal-strong hover:bg-cloud">
+                    <button type="button" onClick={() => go(`/shop/browse?q=${encodeURIComponent(q.trim())}`)} className="w-full rounded-2xl p-3 text-start text-sm font-medium text-teal-strong hover:bg-cloud">
                       {t.search.seeAll}
                     </button>
                   </li>

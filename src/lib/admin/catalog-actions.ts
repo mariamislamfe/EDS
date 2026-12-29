@@ -454,7 +454,7 @@ export async function updateOrderStatus(orderId: string, status: string, note: s
   if (!p.success) return { ok: false, error: "Invalid status" };
   try {
     await q(`select public.set_order_status($1, $2::order_status, $3, $4)`, [p.data.orderId, p.data.status, p.data.note, null]);
-    revalidateTag("catalog", "max"); // a cancelled order puts its stock back
+    if (p.data.status === "cancelled" || p.data.status === "refunded" || p.data.status === "pending") revalidateTag("catalog", "max"); // a cancelled order puts its stock back
     return { ok: true };
   } catch (e) {
     if (String((e as Error).message).includes("deposit_unpaid")) return { ok: false, error: "The deposit isn't paid yet, so this order can't be confirmed or shipped. Record the payment first." };

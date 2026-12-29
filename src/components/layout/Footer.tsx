@@ -61,7 +61,7 @@ export async function Footer() {
           <ul className="flex flex-col gap-1.5 text-sm">
             <li><Link className="hover:text-teal" href="/dentists">{t.nav.dentists}</Link></li>
             <li><Link className="hover:text-teal" href="/shop">{t.nav.shop}</Link></li>
-            <li><Link className="hover:text-teal" href="/shop?sort=newest">{t.home.newTitle}</Link></li>
+            <li><Link className="hover:text-teal" href="/shop/browse?sort=newest">{t.home.newTitle}</Link></li>
             <li><Link className="hover:text-teal" href="/wishlist">{t.nav.wishlist}</Link></li>
             <li><Link className="hover:text-teal" href="/track">{t.footer.ordersHelp}</Link></li>
             <li><Link className="hover:text-teal" href="/about">About EDS</Link></li>

@@ -1,15 +1,20 @@
 "use client";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { SlidersHorizontal, X } from "lucide-react";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import type { BrowseResult } from "@/lib/types";
 import { fmt } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/client";
-import { cn } from "@/lib/utils";
+import { cn, listHref } from "@/lib/utils";
 
+const noop = () => () => {};
+// the page's HTML carries the brands that fit in the box; the rest join once the page is interactive
 type Opt = { value: string; label: string };
 
-export function FilterPanel({ facets, categories, years, specialties, locked = [], total, lead }: {
+export function FilterPanel({ facets, categories, years, specialties, locked = [], total, lead, basePath, current }: {
+  basePath: string;
+  /** the filters in the address */
+  current: Record<string, string>;
   lead?: React.ReactNode;
   facets: BrowseResult["facets"];
   categories: Opt[];
@@ -20,8 +25,9 @@ export function FilterPanel({ facets, categories, years, specialties, locked = [
 }) {
   const { t, locale } = useI18n();
   const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const query = new URLSearchParams(current).toString();
+  const params = useMemo(() => new URLSearchParams(query), [query]);
+  const ready = useSyncExternalStore(noop, () => true, () => false);
   const [pending, start] = useTransition();
   const [sheet, setSheet] = useState(false);
 
@@ -29,7 +35,7 @@ export function FilterPanel({ facets, categories, years, specialties, locked = [
     const p = new URLSearchParams(params.toString());
     Object.entries(patch).forEach(([k, v]) => (v ? p.set(k, v) : p.delete(k)));
     p.delete("page");
-    start(() => router.push(`${pathname}${p.toString() ? `?${p}` : ""}`, { scroll: false }));
+    start(() => router.push(p.toString() ? listHref(`${basePath}?${p}`) : basePath, { scroll: false }));
   };
 
   const brands = (params.get("brand") ?? "").split(",").filter(Boolean);
@@ -68,7 +74,7 @@ export function FilterPanel({ facets, categories, years, specialties, locked = [
       {!locked.includes("brand") && facets.brands.length > 0 && (
         <Group title={t.filters.brand}>
           <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto pe-1">
-            {facets.brands.map((b) => (
+            {(ready ? facets.brands : facets.brands.slice(0, 14)).map((b) => (
               <li key={b.slug}>
                 <label className="flex min-h-9 cursor-pointer items-center gap-3 text-[0.95rem]">
                   <input type="checkbox" className="size-4 accent-navy" checked={brands.includes(b.slug)} onChange={() => toggleBrand(b.slug)} />

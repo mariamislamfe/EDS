@@ -3,6 +3,7 @@ import { browseProducts, getBanners, getBrands, getHandoverPhotos, getSettings }
 import { getI18n } from "@/lib/i18n/server";
 import { pick } from "@/lib/i18n";
 import type { CatalogProduct } from "@/lib/types";
+import { listHref } from "@/lib/utils";
 import { BrandStrip } from "@/components/home/Sections";
 import { BestSellers, CategoryTiles, Journeys, LandingHero, OfferBanner, HandoverGallery, WhyEds } from "@/components/home/Landing";
 
@@ -15,10 +16,10 @@ const DEFAULT_HERO = { src: `${L}/hero-hd.webp`, alt: "Dental mirror and explore
 const TILES = [
   { title: "Operative Instruments", href: "/categories/operative-instruments", image: `${L}/cat-operative-hd.webp` },
   { title: "Endodontic Instruments", href: "/categories/endodontic-supplies", image: `${L}/cat-endodontic-hd.webp` },
-  { title: "Orthodontic Supplies", href: "/dentists?specialty=orthodontics", image: `${L}/cat-orthodontic-hd.webp` },
+  { title: "Orthodontic Supplies", href: "/dentists/browse?specialty=orthodontics", image: `${L}/cat-orthodontic-hd.webp` },
   { title: "Prosthodontic Supplies", href: "/categories/fixed-prosthodontics", image: `${L}/cat-prosthodontic-hd.webp` },
   { title: "Dental Materials", href: "/categories/composites", image: `${L}/cat-materials-hd.webp` },
-  { title: "Implants & Surgery", href: "/dentists?specialty=implantology", image: `${L}/cat-implants-hd.webp` },
+  { title: "Implants & Surgery", href: "/dentists/browse?specialty=implantology", image: `${L}/cat-implants-hd.webp` },
 ];
 
 const photoFirst = (list: CatalogProduct[]) => [...list.filter((p) => p.image_url), ...list.filter((p) => !p.image_url)];
@@ -66,7 +67,7 @@ export default async function HomePage() {
           title={pick("en", promo?.title_en ?? null, promo?.title_ar ?? null) || `Up to ${maxOff}% OFF`}
           subtitle={pick("en", promo?.subtitle_en ?? null, promo?.subtitle_ar ?? null) || "On Selected Brands"}
           cta={pick("en", promo?.cta_label_en ?? null, promo?.cta_label_ar ?? null) || "Shop Deals"}
-          href={promo?.cta_href || "/offers"}
+          href={listHref(promo?.cta_href || "/offers")}
           image={promo?.image_url || `${L}/offer-implant-hd.webp`} />
       )}
 

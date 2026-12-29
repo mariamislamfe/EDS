@@ -16,8 +16,6 @@ import { CinematicHost } from "@/components/fx/Cinematic";
 import { ListChat } from "@/components/layout/ListChat";
 import { BackToTop } from "@/components/layout/BackToTop";
 import { FirstOrderPopup } from "@/components/layout/FirstOrderPopup";
-import { getCustomer } from "@/lib/customer/auth";
-import type { FirstOrderOffer } from "@/lib/types";
 import { Pixels } from "@/components/analytics/Pixels";
 import "@/styles/globals.css";
 
@@ -33,14 +31,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1 };
 
-/** The first-order popup is for people without an account only. */
-async function OfferForVisitors({ offer }: { offer: FirstOrderOffer }) {
-  return (await getCustomer()) ? null : <FirstOrderPopup offer={offer} />;
-}
-
+/** Reads no cookies: that keeps the main pages static. Anything about the visitor is asked from the browser. */
 export default async function StoreLayout({ children }: { children: React.ReactNode }) {
   const { locale, t } = await getI18n();
-  const settings = isConfigured ? await getSettings().catch(() => null) : null;
+  const settings = isConfigured ? await getSettings() : null;
   const meta = settings?.metaPixel?.ids ?? [], tiktok = settings?.tiktokPixel?.ids ?? [];
   return (
     <html lang="en" dir="ltr" className={fontVariables} suppressHydrationWarning>
@@ -61,7 +55,7 @@ export default async function StoreLayout({ children }: { children: React.ReactN
           <MotionLayer />
           <CinematicHost />
           <BackToTop />
-          {settings?.firstOrderOffer?.enabled && <Suspense fallback={null}><OfferForVisitors offer={settings.firstOrderOffer} /></Suspense>}
+          {settings?.firstOrderOffer?.enabled && <FirstOrderPopup offer={settings.firstOrderOffer} />}
           {isConfigured && <Suspense fallback={null}><ListChat whatsapp={settings?.store.whatsapp ?? null} /></Suspense>}
           {meta.length + tiktok.length > 0 && (
             <Suspense fallback={null}>

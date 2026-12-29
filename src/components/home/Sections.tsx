@@ -7,7 +7,7 @@ import { ProductCard } from "@/components/commerce/ProductCard";
 import type { Feedback } from "@/lib/catalog";
 import { pick, type Dictionary, type Locale } from "@/lib/i18n";
 import { Words } from "@/components/fx/Words";
-import { cn } from "@/lib/utils";
+import { cn, listHref } from "@/lib/utils";
 
 export function BrandStrip({ brands, title, fan }: { brands: (Brand & { count?: number })[]; title: string; fan?: React.ReactNode }) {
   if (!brands.length) return null;
@@ -15,7 +15,7 @@ export function BrandStrip({ brands, title, fan }: { brands: (Brand & { count?: 
     <ul className="flex shrink-0 items-center" aria-hidden={hidden || undefined}>
       {brands.map((b) => (
         <li key={`${hidden}-${b.id}`} className="flex items-center">
-          <Link href={`/shop?brand=${b.slug}`} tabIndex={hidden ? -1 : undefined}
+          <Link href={`/shop/browse?brand=${b.slug}`} tabIndex={hidden ? -1 : undefined}
             className="display px-8 text-[clamp(2rem,4.5vw,4rem)] leading-none text-navy-deep/25 transition-colors duration-300 hover:text-navy-deep">
             {b.logo_url ? <Image src={b.logo_url} alt={b.name} width={160} height={48} className="h-10 w-auto object-contain" /> : b.name}
           </Link>
@@ -84,7 +84,7 @@ export function PromoBanner({ banner, locale }: { banner: Banner; locale: Locale
         <div className="relative z-10 flex flex-col justify-center gap-4 p-8 sm:p-12">
           <h2 className="text-[clamp(1.8rem,3.4vw,2.8rem)] font-bold leading-tight text-white">{title}</h2>
           {sub && <p className="max-w-md text-white/75">{sub}</p>}
-          {banner.cta_href && cta && <Link href={banner.cta_href} className="btn btn-teal mt-2 w-fit">{cta}</Link>}
+          {banner.cta_href && cta && <Link href={listHref(banner.cta_href)} className="btn btn-teal mt-2 w-fit">{cta}</Link>}
         </div>
         {banner.image_url && (
           <div className="relative min-h-56">

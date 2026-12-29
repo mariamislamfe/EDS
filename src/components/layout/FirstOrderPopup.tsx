@@ -25,8 +25,13 @@ export function FirstOrderPopup({ offer }: { offer: FirstOrderOffer }) {
   useEffect(() => {
     if (quiet) return;
     try { if (Date.now() - Number(localStorage.getItem(KEY) ?? 0) < QUIET_DAYS * 86400_000) return; } catch { return; }
-    const t = window.setTimeout(() => setOpen(true), DELAY_MS);
-    return () => window.clearTimeout(t);
+    let off = false;
+    const t = window.setTimeout(async () => {
+      // for people without an account only
+      const signedIn = await fetch("/api/me").then((r) => r.json()).then((r) => r.signedIn !== false, () => true);
+      if (!off && !signedIn) setOpen(true);
+    }, DELAY_MS);
+    return () => { off = true; window.clearTimeout(t); };
   }, [quiet]);
 
   const close = () => {

@@ -39,7 +39,7 @@ export function HeaderSearch({ className }: { className?: string }) {
       <form role="search" onSubmit={(e) => {
         e.preventDefault();
         if (active >= 0 && items[active]) return go(`/products/${encodeURIComponent(items[active].slug)}`);
-        if (q.trim()) go(`/shop?q=${encodeURIComponent(q.trim())}`);
+        if (q.trim()) go(`/shop/browse?q=${encodeURIComponent(q.trim())}`);
       }}>
         <label className="flex h-10 items-center gap-2 rounded-full border border-line bg-white/70 px-4 text-sm transition-colors focus-within:border-navy hover:border-navy">
           <Search className="size-4 shrink-0 text-muted" />
@@ -96,7 +96,7 @@ export function HeaderSearch({ className }: { className?: string }) {
                   </li>
                 ))}
                 <li>
-                  <button type="button" onClick={() => go(`/shop?q=${encodeURIComponent(q.trim())}`)} className="w-full rounded-xl p-2.5 text-start text-sm font-medium text-teal-strong hover:bg-cloud">
+                  <button type="button" onClick={() => go(`/shop/browse?q=${encodeURIComponent(q.trim())}`)} className="w-full rounded-xl p-2.5 text-start text-sm font-medium text-teal-strong hover:bg-cloud">
                     {t.search.seeAll}
                   </button>
                 </li>

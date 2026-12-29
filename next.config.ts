@@ -9,7 +9,21 @@ const storageHost = (() => {
   }
 })();
 
+/**
+ * The main list pages are static. When the address carries one of these filters,
+ * the request goes to the page's dynamic twin (…/browse); anything else in the
+ * address (fbclid, utm_…) still gets the static page.
+ */
+const FILTERS = ["q", "category", "sub", "brand", "year", "specialty", "audience", "min", "max", "stock", "type", "sort", "page", "subject", "view", "for"];
+const FILTERED = ["/dentists", "/clinic-setup", "/shop", "/offers", "/students/:year"];
+
 const nextConfig: NextConfig = {
+  async rewrites() {
+    return {
+      beforeFiles: FILTERED.flatMap((source) => FILTERS.map((key) => ({ source, has: [{ type: "query" as const, key }], destination: `${source}/browse` }))),
+      afterFiles: [], fallback: [],
+    };
+  },
   images: {
     formats: ["image/avif", "image/webp"],
     deviceSizes: [360, 480, 640, 828, 1080, 1280, 1600, 1920],
@@ -32,7 +46,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/brands", destination: "/shop", permanent: true },
-      { source: "/brands/:slug", destination: "/shop?brand=:slug", permanent: true },
+      { source: "/brands/:slug", destination: "/shop/browse?brand=:slug", permanent: true },
     ];
   },
   async headers() {

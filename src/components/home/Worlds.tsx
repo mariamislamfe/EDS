@@ -59,7 +59,7 @@ export function Worlds({ studentImage, dentistImage, clinicImage, years, dentist
             <p className="display mt-3 text-[clamp(2.6rem,5vw,4.4rem)] leading-[0.9] tracking-[-0.06em] text-white"><span className="text-teal">D</span>entists</p>
             <p className="mt-2 text-sm text-white/75 sm:text-base">Handpieces, endo, composites and equipment — organised by the work you do.</p>
             <DoorChips world="dentists" tone="dark" first={4}
-              items={dentistCats.map((c) => ({ href: `/dentists?category=${encodeURIComponent(c.slug)}`, label: c.name }))} />
+              items={dentistCats.map((c) => ({ href: `/dentists/browse?category=${encodeURIComponent(c.slug)}`, label: c.name }))} />
           </DoorCopy>
         </div>
       </div>

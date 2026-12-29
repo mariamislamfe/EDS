@@ -135,7 +135,12 @@ export async function placeOrder(input: unknown): Promise<{ ok: true; id: string
       return placed;
     });
     if (r.repeat) return { ok: true, id: r.id, token: r.access_token, number: r.order_number, account: Boolean(me) };
-    revalidateTag("catalog", "max"); // the stock changed
+    // the store is refreshed only if an item is now sold out or running low, not on every order
+    const changed = await one(
+      `select 1 as x from order_items i join products p on p.id = i.product_id left join product_variants v on v.id = i.variant_id
+        where i.order_id = $1 and (i.bundle_id is not null or case when v.id is not null then v.stock_qty <= greatest(p.low_stock_threshold, 1)
+                                        else p.track_inventory and p.stock_qty <= greatest(p.low_stock_threshold, 1) end) limit 1`, [r.id]).catch(() => true);
+    if (changed) revalidateTag("catalog", "max");
     const customerId = me?.id ?? null;
     if (customerId) {
       // remember the delivery details on the account
