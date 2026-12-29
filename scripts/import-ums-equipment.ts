@@ -172,10 +172,13 @@ async function main() {
        select id, name_en, slug, similarity(lower(name_en), lower(n.name)) sim from products
         where coalesce(legacy_handle, '') not like 'ums-%' and similarity(lower(name_en), lower(n.name)) > 0.5
         order by sim desc limit 1) t`, [picked.map((x) => x.name)])).rows.map((t) => [t.name, t]));
+  const handles = new Set<string>();
   const fresh: Record<string, unknown>[] = [];
   let created = 0, updated = 0, skipped = 0, dupes = 0, hidden = 0;
   for (const { p, name, at } of picked) {
-    const handle = `ums-${p.slug}`;
+    let handle = p.slug ? `ums-${p.slug}` : `ums-id-${p.id}`;   // some UMS products have no link of their own
+    if (handles.has(handle)) handle = `ums-id-${p.id}`;
+    handles.add(handle);
     const sections = at.categories;
     let existingId = byHandle.get(handle);
     const sectionIdList = sections.map((s) => sectionIds.get(s)).filter(Boolean) as string[];
