@@ -87,7 +87,7 @@ const BY_NAME: [string, RegExp][] = [
   ["bonding-etch", /bond/i],
   ["cements-liners", /cement|ionomer|equia|amalgam|core\b/i],
   ["composites", /composite|bulk fill|beautifil/i],
-  ["impression-lab", /elite hd|wax|soft liner|articulating|solvant/i],
+  ["impression-lab", /elite hd|wax|soft ?liner|articulating|solvant/i],
   ["casts-teeth", /cast|nissan/i],
   ["radiology", /films?\b/i],
   ["infection-control", /sterilization/i],
@@ -95,6 +95,11 @@ const BY_NAME: [string, RegExp][] = [
   ["whitening-prevention", /whitening|crystal/i],
   ["boxes-organizers", /dental box/i],
   ["ortho-supplies", /wire/i],
+  ["equipment", /trolley|cabinet|cerec station|space pack/i],
+  ["fixed-prosthodontics", /(polyester|molar) crown/i],
+  ["surgery-implants", /alvogel|alvocure|hemostop/i],
+  ["perio-instruments", /perio|pocket|glucosite/i],
+  ["hand-instruments", /chip syringe/i],
 ];
 
 const SPECIALTY: Record<string, string> = {
@@ -121,4 +126,14 @@ export function place(name: string, umsCategories: string[]): Place | null {
   if (Object.values(CLINIC).includes(type)) return { clinic: true, categories: [type], specialties: [] };
   const specialties = [...new Set([...umsCategories.map((c) => SPECIALTY[c]), TYPE_SPECIALTY[type]].filter(Boolean))];
   return { clinic: false, categories: [type], specialties: specialties.length ? specialties : ["general"] };
+}
+
+/** The university years (1–5) UMS files a product under. */
+export const yearsOf = (umsCategories: string[]) =>
+  [...new Set(umsCategories.flatMap((c) => c.match(/^year-([1-5])\b/)?.[1] ?? []))].map(Number).sort();
+
+/** Only under years: for students. Years and anything else: for both. */
+export function audienceOf(umsCategories: string[]): "student" | "dentist" | "both" {
+  if (!yearsOf(umsCategories).length) return "dentist";
+  return umsCategories.every((c) => /^year-|^uncategorized$/.test(c)) ? "student" : "both";
 }

@@ -2,6 +2,7 @@
  * Imports the catalogue of umsdental.com (United Medical Suppliers — the same company): name, brand,
  * description, photos, prices, stock, sizes. Clinic devices go to the six "Setup your clinic" sections,
  * everything else to the Dentists page (types and specialties: scripts/lib/ums-place.ts).
+ * What UMS files under a university year also goes to that year on the Students page.
  *
  *   npm run import:ums                 # dry run: what would be created, and likely duplicates
  *   npm run import:ums -- --apply      # create the products
@@ -14,15 +15,14 @@ import { config } from "dotenv";
 import { mkdirSync, writeFileSync } from "node:fs";
 import pg from "pg";
 import sanitizeHtml from "sanitize-html";
-import { place, CLINIC, NEW_TYPES } from "./lib/ums-place";
+import { audienceOf, place, yearsOf, CLINIC, NEW_TYPES } from "./lib/ums-place";
+import { fetchUms } from "./lib/ums-source";
 
 config({ path: ".env.local" });
 config();
 
 const APPLY = process.argv.includes("--apply");
 const UPDATE = process.argv.includes("--update");
-const SOURCE = "https://www.umsdental.com/api/products";
-
 const SKIP_NAME = /special offer\s*#?\d+\b(?!.*[a-z]{4})|^test$/i;
 /** A name this close to one of ours is reported instead of copied. */
 const SAME = 0.8;
@@ -74,10 +74,10 @@ const NO_BRAND = new Set(["local-made", "china-made", "china made", "pakistani-m
 const BRAND_NAMES: Record<string, string> = { woodpecker: "Woodpecker", "woodpecker dte": "Woodpecker DTE", xpedent: "Xpedent", jeep: "Jeep", coxo: "COXO" };
 
 type Ums = {
-  id: string; name?: string; slug?: string; sku?: string; description?: string; is_in_stock?: boolean;
+  id: string; _deleted?: boolean; name?: string; slug?: string; sku?: string; description?: string; is_in_stock?: boolean;
   stock_quantity?: number | null; prices: { price?: string; regular_price?: string; sale_price?: string };
   images?: { src: string }[]; brands?: { name: string }[]; categories?: { slug: string }[];
-  variations?: { name: string; price: string; stock: string }[]; attributes?: { name: string; has_variations?: boolean }[];
+  variations?: { name?: string; price?: string; stock?: string; attributes?: { name: string; value: string }[] }[]; attributes?: { name: string; has_variations?: boolean }[];
 };
 
 const decode = (s: string) => s
@@ -103,6 +103,9 @@ function cleanDescription(html?: string) {
   return out.replace(/<[^>]+>/g, "").trim().length > 10 ? out : null;
 }
 
+/** UMS keeps some options as link words: "a2" → "A2", "18l" → "18L", "black" → "Black". */
+const optionLabel = (v: string) => (/^([a-d]\d(\.5)?|\d+l)$/.test(v) ? v.toUpperCase() : /^[a-z]/.test(v) ? v[0].toUpperCase() + v.slice(1) : v);
+
 /** The photos that are already light enough to be served as they are. */
 async function smallPhotos(urls: string[]) {
   const list = [...new Set(urls)], out = new Set<string>();
@@ -121,9 +124,7 @@ async function smallPhotos(urls: string[]) {
 }
 
 async function main() {
-  const res = await fetch(SOURCE, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(60_000) });
-  if (!res.ok) throw new Error(`UMS ${res.status}`);
-  const all = Object.values(((await res.json()) as { overrides: Record<string, Ums> }).overrides);
+  const { live: all, deleted } = await fetchUms<Ums>();
 
   const report: string[] = [];
   const names = new Set<string>();
@@ -153,14 +154,17 @@ async function main() {
   const specialtyIds = new Map((await db.query<{ id: string; slug: string }>(`select id, slug from specialties`)).rows.map((r) => [r.slug, r.id]));
   const brands = new Map((await db.query<{ id: string; slug: string }>(`select id, slug from brands`)).rows.map((r) => [r.slug, r.id]));
   const existing = (await db.query<{ id: string; slug: string; legacy_handle: string | null; is_published: boolean; name_en: string | null }>(`select id, slug, legacy_handle, is_published, name_en from products`)).rows;
+  const yearIds = new Map((await db.query<{ id: string; number: number }>(`select id, number from academic_years`)).rows.map((y) => [y.number, y.id]));
   const bySlug = new Map(existing.map((p) => [p.slug, p]));
   const byName = new Map(existing.filter((p) => p.name_en && !p.legacy_handle?.startsWith("ums-")).map((p) => [p.name_en!.toLowerCase(), p]));
   /** One we already sell: our name, price and photos stay; it only joins the UMS types, and students-only becomes both. */
-  const join = async (id: string, categories: string[], specialties: string[]) => {
+  const join = async (id: string, categories: string[], specialties: string[], years: string[]) => {
     if (!APPLY) return;
     await db.query(`insert into product_categories (product_id, category_id) select $1, unnest($2::uuid[]) on conflict do nothing`, [id, categories]);
     await db.query(`insert into product_specialties (product_id, specialty_id) select $1, unnest($2::uuid[]) on conflict do nothing`, [id, specialties]);
-    await db.query(`update products set audience = 'both' where id = $1 and audience = 'student'`, [id]);
+    await db.query(`update products set audience = 'both' where id = $1 and (audience = 'student' or ($2 and audience <> 'both'))`, [id, years.length > 0]);
+    // the years chosen in our dashboard win
+    await db.query(`insert into product_years (product_id, year_id) select $1, unnest($2::uuid[]) where not exists (select 1 from product_years where product_id = $1)`, [id, years]);
   };
   const twinsDone = new Set<string>();
   const byHandle = new Map(existing.map((p) => [p.legacy_handle, p.id]));
@@ -173,11 +177,14 @@ async function main() {
         where coalesce(legacy_handle, '') not like 'ums-%' and similarity(lower(name_en), lower(n.name)) > 0.5
         order by sim desc limit 1) t`, [picked.map((x) => x.name)])).rows.map((t) => [t.name, t]));
   const handles = new Set<string>();
+  const known: { id: string; audience: string; years: string[] }[] = [];
+  const noPhoto = new Set((await db.query<{ id: string }>(
+    `select id from products p where legacy_handle like 'ums-%' and not is_published and not exists (select 1 from product_images i where i.product_id = p.id)`)).rows.map((x) => x.id));
   const fresh: Record<string, unknown>[] = [];
   let created = 0, updated = 0, skipped = 0, dupes = 0, hidden = 0;
   for (const { p, name, at } of picked) {
     let handle = p.slug ? `ums-${p.slug}` : `ums-id-${p.id}`;   // some UMS products have no link of their own
-    if (handles.has(handle)) handle = `ums-id-${p.id}`;
+    if (handles.has(handle) || byHandle.has(`ums-id-${p.id}`)) handle = `ums-id-${p.id}`;
     handles.add(handle);
     const sections = at.categories;
     let existingId = byHandle.get(handle);
@@ -185,30 +192,39 @@ async function main() {
 
     // one we already sell: a published one only joins the section; an unpublished one is filled from UMS
     const ours = bySlug.get(SAME_AS_LOWER.get(name.toLowerCase()) ?? "") ?? byName.get(OUR_NAME.get(name.toLowerCase()) ?? "");
+    const slugs = (p.categories ?? []).map((c) => c.slug);
+    const yearList = yearsOf(slugs).map((n) => yearIds.get(n)).filter(Boolean) as string[];
+    const audience = audienceOf(slugs);
     const specialtyList = at.specialties.map((x) => specialtyIds.get(x)).filter(Boolean) as string[];
     if (ours && !twinsDone.has(ours.slug)) {
       twinsDone.add(ours.slug);
       if (ours.is_published) {
         dupes++;
         report.push(`- ALREADY OURS, added to [${sections.join(", ")}]: ${name} → /products/${ours.slug} (our price and photos kept)`);
-        await join(ours.id, sectionIdList, specialtyList);
+        await join(ours.id, sectionIdList, specialtyList, yearList);
         continue;
       }
       existingId = ours.id;
     } else if (ours) { skipped++; continue; }
-    if (existingId && !UPDATE && !ours) { skipped++; continue; }
+    if (existingId && !ours && yearList.length) known.push({ id: existingId, audience, years: yearList });
+    const nowHasPhoto = existingId && noPhoto.has(existingId) && (p.images ?? []).some((i) => /^https:/.test(i.src) && !i.src.includes("placehold.co"));
+    if (existingId && !UPDATE && !ours && !nowHasPhoto) { skipped++; continue; }
 
     // anything else that looks like a product we already have is reported, not copied
     if (!existingId && !DIFFERENT.has(name.toLowerCase())) {
       const twin = twins.get(name);
       if (twin && twin.sim <= SAME) report.push(`- CHECK ${name} ~ ${twin.name_en} (${(twin.sim * 100).toFixed(0)}%)`);
-      if (twin && twin.sim > SAME) { dupes++; await join(twin.id, sectionIdList, specialtyList); report.push(`- ALREADY OURS **${name}** ≈ ${twin.name_en} (/products/${twin.slug}, ${(twin.sim * 100).toFixed(0)}%)`); continue; }
+      if (twin && twin.sim > SAME) { dupes++; await join(twin.id, sectionIdList, specialtyList, yearList); report.push(`- ALREADY OURS **${name}** ≈ ${twin.name_en} (/products/${twin.slug}, ${(twin.sim * 100).toFixed(0)}%)`); continue; }
     }
 
     const regular = money(p.prices.regular_price || p.prices.price) ?? 0;
     const sale = money(p.prices.sale_price);
     const onSale = sale != null && sale > 0 && sale < regular;
-    const variants = (p.variations ?? []).filter((v) => v.name && Number(v.price) > 0);
+    // options UMS never priced one by one cost what the product costs, and their stock isn't counted
+    const variants = (p.variations ?? []).map((v) => ({
+      name: (v.name ?? v.attributes?.map((x) => optionLabel(decode(x.value))).filter(Boolean).join(" / ") ?? "").trim(),
+      price: Number(v.price) > 0 ? Number(v.price) : v.name ? 0 : (onSale ? sale : regular), stock: v.stock,
+    })).filter((v, i, list) => v.name && v.price > 0 && list.findIndex((x) => x.name === v.name) === i);
     const cheapest = variants.length ? Math.min(...variants.map((v) => Number(v.price))) : null;
     // UMS says "in stock" but counts 0 of every option: the count isn't kept there
     const counted = variants.some((v) => Number(v.stock) > 0) || !p.is_in_stock;
@@ -234,7 +250,7 @@ async function main() {
       primary_category_id: sectionIds.get(sections[0]) ?? null, product_type: at.clinic ? "equipment" : null,
       price: cheapest ?? (onSale ? sale : regular), compare_at_price: cheapest == null && onSale ? regular : null,
       track_inventory: !p.is_in_stock || qty != null, stock_qty: p.is_in_stock ? (qty ?? 0) : 0,
-      audience: "dentist", is_published: images.length > 0,
+      audience, is_published: images.length > 0,
       option_names: JSON.stringify(variants.length ? [optionName] : []),
       source_collections: ["umsdental"],
     };
@@ -245,7 +261,7 @@ async function main() {
       let slug = slugify(name) || handle;
       for (let i = 2; takenSlugs.has(slug); i++) slug = `${slugify(name)}-${i}`;
       takenSlugs.add(slug);
-      fresh.push({ ...cols, slug, option_names: variants.length ? [optionName] : [], images, categories: sectionIdList, specialties: specialtyList,
+      fresh.push({ ...cols, slug, option_names: variants.length ? [optionName] : [], images, categories: sectionIdList, specialties: specialtyList, years: yearList,
         variants: variants.map((v) => ({ options: { [optionName]: v.name }, price: Number(v.price), stock_qty: counted ? Math.max(0, Number(v.stock) || 0) : null })) });
       continue;
     }
@@ -271,6 +287,7 @@ async function main() {
         [id, sections.map((s) => sectionIds.get(s)).filter(Boolean)]);
       if (at.specialties.length) await db.query(`insert into product_specialties (product_id, specialty_id) select $1, unnest($2::uuid[]) on conflict do nothing`,
         [id, specialtyList]);
+      await db.query(`insert into product_years (product_id, year_id) select $1, unnest($2::uuid[]) on conflict do nothing`, [id, yearList]);
       await db.query("commit");
       updated++;
     } catch (e) {
@@ -278,6 +295,22 @@ async function main() {
       report.push(`  ! FAILED ${name}: ${String(e)}`);
     }
   }
+
+  // imported before the university years were read: put them on the Students page too
+  const yearless = new Set((await db.query<{ id: string }>(
+    `select id from products p where id = any($1::uuid[]) and not exists (select 1 from product_years y where y.product_id = p.id)`, [known.map((k) => k.id)])).rows.map((x) => x.id));
+  const add = known.filter((k) => yearless.has(k.id));
+  report.push(`- ADDED TO THE STUDENTS PAGE: ${add.length} imported earlier`);
+  if (APPLY && add.length) {
+    await db.query(`with x as (select * from jsonb_to_recordset($1::jsonb) as x(id uuid, audience text, years uuid[])),
+        a as (update products p set audience = x.audience::audience from x where p.id = x.id and p.audience = 'dentist')
+      insert into product_years (product_id, year_id) select x.id, unnest(x.years) from x on conflict do nothing`, [JSON.stringify(add)]);
+  }
+  // UMS took these off its site: hidden here, not deleted
+  const gone = deleted.map((p) => byHandle.get(`ums-id-${p.id}`) ?? (p.slug && !handles.has(`ums-${p.slug}`) ? byHandle.get(`ums-${p.slug}`) : undefined)).filter(Boolean) as string[];
+  const goneNow = existing.filter((p) => gone.includes(p.id) && p.is_published);
+  for (const p of goneNow) report.push(`- HIDDEN (UMS removed it from its site): ${p.name_en}`);
+  if (APPLY && goneNow.length) await db.query(`update products set is_published = false where id = any($1::uuid[])`, [goneNow.map((p) => p.id)]);
 
   // descriptions imported earlier with a photo pasted in as code
   const pasted = (await db.query<{ id: string; description_en: string; name_en: string }>(`select id, name_en, description_en from products where legacy_handle like 'ums-%' and description_en like '%data:image%'`)).rows;
@@ -302,6 +335,7 @@ async function main() {
         select id, v.v->'options', (v.v->>'price')::numeric, (v.v->>'stock_qty')::int, v.n - 1 from src, jsonb_array_elements(x->'variants') with ordinality v(v, n)`);
       await db.query(`insert into product_categories (product_id, category_id) select id, c::uuid from src, jsonb_array_elements_text(x->'categories') c on conflict do nothing`);
       await db.query(`insert into product_specialties (product_id, specialty_id) select id, c::uuid from src, jsonb_array_elements_text(x->'specialties') c on conflict do nothing`);
+      await db.query(`insert into product_years (product_id, year_id) select id, y::uuid from src, jsonb_array_elements_text(x->'years') y on conflict do nothing`);
       await db.query("commit");
       created += Math.min(100, fresh.length - at);
     } catch (e) {
